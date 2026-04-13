@@ -1,0 +1,93 @@
+package com.gotg.ai;
+
+import com.gotg.game.*;
+import com.gotg.pieces.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import java.awt.Point;
+import static org.junit.jupiter.api.Assertions.*;
+
+class AIStrategiesTest {
+
+    private BoardState board;
+    private AIKnowledgeModel knowledge;
+
+    @BeforeEach
+    void setUp() {
+        board = new BoardState();
+        knowledge = new AIKnowledgeModel(Player.PLAYER_TWO);
+    }
+
+    @Test
+    void cadetReturnsAMoveWhenMovesExist() {
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 4));
+        CadetStrategy cadet = new CadetStrategy();
+        Move move = cadet.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(Difficulty.CADET, cadet.getDifficulty());
+    }
+
+    @Test
+    void cadetReturnsNullWhenNoMoves() {
+        CadetStrategy cadet = new CadetStrategy();
+        Move move = cadet.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNull(move);
+    }
+
+    @Test
+    void commanderPrefersCapturingKnownLowerRank() {
+        Piece aiPiece = new Piece(Rank.GENERAL, Player.PLAYER_TWO);
+        Piece enemy = new Piece(Rank.SERGEANT, Player.PLAYER_ONE);
+        board.placePiece(aiPiece, new Point(4, 4));
+        board.placePiece(enemy, new Point(4, 5));
+        knowledge.updateFromChallenge(new Point(4, 5), Rank.SERGEANT);
+
+        CommanderStrategy commander = new CommanderStrategy();
+        Move move = commander.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(new Point(4, 5), move.to());
+    }
+
+    @Test
+    void generalReturnsAMoveWhenMovesExist() {
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 4));
+        GeneralStrategy general = new GeneralStrategy();
+        Move move = general.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(Difficulty.GENERAL, general.getDifficulty());
+    }
+
+    @Test
+    void traitorCapturesFlagIfAdjacent() {
+        Piece aiPiece = new Piece(Rank.PRIVATE, Player.PLAYER_TWO);
+        Piece enemyFlag = new Piece(Rank.FLAG, Player.PLAYER_ONE);
+        board.placePiece(aiPiece, new Point(4, 4));
+        board.placePiece(enemyFlag, new Point(4, 5));
+
+        TraitorStrategy traitor = new TraitorStrategy();
+        Move move = traitor.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(new Point(4, 5), move.to());
+    }
+
+    @Test
+    void traitorCapturesHighValueWithSpy() {
+        Piece spy = new Piece(Rank.SPY, Player.PLAYER_TWO);
+        Piece enemyOfficer = new Piece(Rank.GENERAL, Player.PLAYER_ONE);
+        board.placePiece(spy, new Point(4, 4));
+        board.placePiece(enemyOfficer, new Point(4, 5));
+
+        TraitorStrategy traitor = new TraitorStrategy();
+        Move move = traitor.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(new Point(4, 5), move.to());
+    }
+
+    @Test
+    void enumerateAllMovesFindsAllLegalMoves() {
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 4));
+        board.placePiece(new Piece(Rank.SERGEANT, Player.PLAYER_TWO), new Point(0, 0));
+        var moves = CadetStrategy.enumerateAllMoves(board, Player.PLAYER_TWO);
+        assertEquals(6, moves.size());
+    }
+}
