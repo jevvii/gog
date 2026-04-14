@@ -15,6 +15,13 @@ public class TraitorStrategy implements AIStrategy {
     private static final int FLAG_DEFENSE_SCORE = 50_000;
     private static final int PATH_PROGRESS_SCORE = 10;
     private static final int THREAT_RADIUS = 3;
+    private static final int SPY_LOCK_DISTANCE = 2;
+    private static final int SPY_DIRECTION_REWARD = 2_200;
+    private static final int SPY_DIRECTION_PENALTY = 3_000;
+
+    private Point committedSpyTarget;
+    private Point lastMoveFrom;
+    private Point lastMoveTo;
 
     @Override
     public Move selectMove(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
@@ -25,7 +32,8 @@ public class TraitorStrategy implements AIStrategy {
         Point ourFlag = findPiece(board, aiPlayer, Rank.FLAG);
         Point enemyFlag = findPiece(board, enemy, Rank.FLAG);
         Point enemySpy = findPiece(board, enemy, Rank.SPY);
-        Point spyTarget = findSpyHuntTarget(board, enemy);
+        Point ourSpy = findPiece(board, aiPlayer, Rank.SPY);
+        Point spyTarget = resolveSpyTarget(board, aiPlayer, enemy, ourSpy);
         List<Point> threats = findFlagThreats(board, aiPlayer, enemy, ourFlag);
         boolean marchMode = shouldStartFlagMarch(board, aiPlayer, enemy, ourFlag, threats);
 
@@ -42,7 +50,10 @@ public class TraitorStrategy implements AIStrategy {
             }
         }
 
-        return bestMove != null ? bestMove : allMoves.get(0);
+        Move chosen = bestMove != null ? bestMove : allMoves.get(0);
+        lastMoveFrom = new Point(chosen.from());
+        lastMoveTo = new Point(chosen.to());
+        return chosen;
     }
 
     @Override
@@ -108,6 +119,10 @@ public class TraitorStrategy implements AIStrategy {
             move, afterBoard, aiPlayer, movingRank, resultingPos, marchMode
         );
         score += scoreFormationDiscipline(afterBoard, aiPlayer, movingRank, resultingPos);
+        score += scoreTempoAndOpportunity(
+            move, board, afterBoard, aiPlayer, enemy, movingRank, resultingPos, threats, ourFlag
+        );
+        score += scoreAntiOscillation(move, movingRank, threats, ourFlag);
 
         int riskPenalty = computeRiskPenalty(afterBoard, aiPlayer, enemy, movingRank, resultingPos);
         score -= riskPenalty;
@@ -220,23 +235,49 @@ public class TraitorStrategy implements AIStrategy {
         if (movingRank != Rank.SPY) return 0;
 
         int score = 0;
+        Rank committedRank = spyTarget != null ? rankAt(board, spyTarget) : null;
+
         if (move.type() == MoveType.CHALLENGE
             && targetRank != null
             && duelResult == ChallengeResult.ATTACKER_WINS
             && targetRank.isOfficer()) {
             score += 60_000 + targetRank.getValue() * 200;
+
+            boolean isCommittedHit = spyTarget != null && move.to().equals(spyTarget);
+            if (isCommittedHit) {
+                score += 28_000;
+            } else if (committedRank != null) {
+                int valueGap = Math.max(0, committedRank.getValue() - targetRank.getValue());
+                score -= 12_000 + valueGap * 5_000;
+                int beforeCommitted = safeSpyDistance(board, move.from(), spyTarget, aiPlayer, enemy);
+                if (beforeCommitted >= 0 && beforeCommitted <= SPY_LOCK_DISTANCE) {
+                    score -= 45_000;
+                }
+            }
         }
 
         if (spyTarget != null && resultingPos != null) {
             int before = safeSpyDistance(board, move.from(), spyTarget, aiPlayer, enemy);
             int after = safeSpyDistance(afterBoard, resultingPos, spyTarget, aiPlayer, enemy);
             if (before >= 0 && after >= 0 && after < before) {
-                score += 300 + (before - after) * 40;
+                score += 2_500 + (before - after) * 500;
+            } else if (before >= 0 && after >= 0 && after > before) {
+                score -= 12_000 + (after - before) * 3_000;
+            } else if (before >= 0 && after < 0) {
+                score -= 40_000;
+            } else if (before >= 0 && after >= 0 && before <= SPY_LOCK_DISTANCE && after == before) {
+                score -= 8_000;
             }
         }
 
         if (resultingPos != null && isAdjacentToEnemyPrivate(afterBoard, resultingPos, enemy)) {
-            score -= 25_000;
+            int exposurePenalty = 50_000;
+            if (move.type() == MoveType.CHALLENGE
+                && targetRank != null
+                && targetRank.getValue() >= Rank.GENERAL.getValue()) {
+                exposurePenalty = 15_000;
+            }
+            score -= exposurePenalty;
         }
 
         return score;
@@ -295,6 +336,11 @@ public class TraitorStrategy implements AIStrategy {
         if (movingRank == Rank.SPY && spyTarget != null) {
             beforeDist = safeSpyDistance(board, move.from(), spyTarget, aiPlayer, enemy);
             afterDist = safeSpyDistance(afterBoard, resultingPos, spyTarget, aiPlayer, enemy);
+            if (beforeDist < 0 || afterDist < 0) return 0;
+            int delta = beforeDist - afterDist;
+            if (delta > 0) return delta * SPY_DIRECTION_REWARD;
+            if (delta < 0) return delta * SPY_DIRECTION_PENALTY;
+            return 0;
         } else if (movingRank == Rank.FLAG && marchMode) {
             beforeDist = shortestDistanceToBackRow(board, move.from(), aiPlayer, movingRank, enemy);
             afterDist = shortestDistanceToBackRow(afterBoard, resultingPos, aiPlayer, movingRank, enemy);
@@ -374,6 +420,95 @@ public class TraitorStrategy implements AIStrategy {
         return score;
     }
 
+    private int scoreTempoAndOpportunity(
+        Move move,
+        BoardState board,
+        BoardState afterBoard,
+        Player aiPlayer,
+        Player enemy,
+        Rank movingRank,
+        Point resultingPos,
+        List<Point> threats,
+        Point ourFlag
+    ) {
+        if (movingRank == Rank.FLAG || resultingPos == null) return 0;
+
+        int score = 0;
+        int direction = forwardDirection(aiPlayer);
+        int forwardDelta = (move.to().y - move.from().y) * direction;
+        int ownBack = ownBackRow(aiPlayer);
+
+        if (forwardDelta > 0) {
+            score += 1_200;
+        } else if (forwardDelta < 0) {
+            score -= 1_800;
+        } else if (movingRank != Rank.SPY) {
+            score -= 250;
+        }
+
+        boolean defendingFlag = ourFlag != null
+            && !threats.isEmpty()
+            && (isAdjacent(move.from(), ourFlag) || isAdjacent(move.to(), ourFlag));
+
+        if (move.from().y == ownBack && move.to().y == ownBack && !defendingFlag) {
+            score -= 5_000;
+        }
+        if (move.from().y == ownBack && move.to().y != ownBack) {
+            score += 7_000;
+        }
+
+        if (isInEnemyHalf(resultingPos, aiPlayer)) {
+            score += 1_300;
+        } else if (movingRank != Rank.SPY && !defendingFlag) {
+            score -= 400;
+        }
+
+        if (resultingPos.x >= 3 && resultingPos.x <= 5) {
+            score += 500;
+        }
+
+        int winningThreats = 0;
+        int threatValue = 0;
+        for (Point adj : getAdjacentPoints(resultingPos)) {
+            Piece enemyPiece = afterBoard.getPieceAt(adj).orElse(null);
+            if (enemyPiece == null || enemyPiece.getOwner() != enemy) continue;
+            ChallengeResult ourAttack = RulesEngine.resolveChallenge(movingRank, enemyPiece.getRank());
+            if (ourAttack == ChallengeResult.ATTACKER_WINS) {
+                winningThreats++;
+                threatValue += enemyPiece.getRank().getValue();
+            }
+        }
+
+        if (move.type() == MoveType.NORMAL && winningThreats > 0) {
+            score += 2_500 + winningThreats * 1_000 + threatValue * 120;
+        }
+
+        int twoStepPressure = countWinningChallengesFrom(afterBoard, aiPlayer, enemy, resultingPos);
+        if (move.type() == MoveType.NORMAL && twoStepPressure > 0) {
+            score += twoStepPressure * 900;
+        }
+
+        return score;
+    }
+
+    private int scoreAntiOscillation(
+        Move move,
+        Rank movingRank,
+        List<Point> threats,
+        Point ourFlag
+    ) {
+        if (lastMoveFrom == null || lastMoveTo == null) return 0;
+        boolean reversing = move.from().equals(lastMoveTo) && move.to().equals(lastMoveFrom);
+        if (!reversing) return 0;
+
+        boolean defensiveShuffle = ourFlag != null
+            && !threats.isEmpty()
+            && (isAdjacent(move.from(), ourFlag) || isAdjacent(move.to(), ourFlag));
+        if (defensiveShuffle) return -1_500;
+        if (movingRank == Rank.FLAG) return -20_000;
+        return -14_000;
+    }
+
     private int computeRiskPenalty(
         BoardState afterBoard,
         Player aiPlayer,
@@ -387,6 +522,16 @@ public class TraitorStrategy implements AIStrategy {
         for (Point adj : getAdjacentPoints(resultingPos)) {
             Piece enemyPiece = afterBoard.getPieceAt(adj).orElse(null);
             if (enemyPiece == null || enemyPiece.getOwner() != enemy) continue;
+
+            if (movingRank == Rank.SPY) {
+                if (enemyPiece.getRank() == Rank.PRIVATE) {
+                    penalty += 80_000;
+                } else if (enemyPiece.getRank() == Rank.SPY) {
+                    penalty += 6_000;
+                }
+                continue;
+            }
+
             ChallengeResult enemyAttack = RulesEngine.resolveChallenge(enemyPiece.getRank(), movingRank);
             if (enemyAttack == ChallengeResult.ATTACKER_WINS) {
                 penalty += 250 + movingRank.getValue() * 40;
@@ -498,9 +643,51 @@ public class TraitorStrategy implements AIStrategy {
         return threats;
     }
 
-    private Point findSpyHuntTarget(BoardState board, Player enemy) {
+    private Point resolveSpyTarget(BoardState board, Player aiPlayer, Player enemy, Point spyPos) {
+        if (spyPos == null) {
+            committedSpyTarget = null;
+            return null;
+        }
+
+        Point bestTarget = findBestSpyHuntTarget(board, aiPlayer, enemy, spyPos);
+        Point lockedTarget = committedSpyTarget;
+
+        if (!isOfficerTarget(board, lockedTarget, enemy)
+            || safeSpyDistance(board, spyPos, lockedTarget, aiPlayer, enemy) < 0) {
+            lockedTarget = null;
+        }
+
+        if (lockedTarget == null) {
+            committedSpyTarget = bestTarget;
+            return committedSpyTarget;
+        }
+
+        Rank lockedRank = rankAt(board, lockedTarget);
+        int lockedDistance = safeSpyDistance(board, spyPos, lockedTarget, aiPlayer, enemy);
+        if (bestTarget == null) {
+            committedSpyTarget = lockedTarget;
+            return committedSpyTarget;
+        }
+
+        Rank bestRank = rankAt(board, bestTarget);
+        int bestDistance = safeSpyDistance(board, spyPos, bestTarget, aiPlayer, enemy);
+        boolean nearLocked = lockedDistance >= 0 && lockedDistance <= SPY_LOCK_DISTANCE;
+        boolean lockedStillTopTier = bestRank.getValue() <= lockedRank.getValue() + 1;
+        boolean bestIsMuchBetter = bestRank.getValue() >= lockedRank.getValue() + 2
+            && (bestDistance >= 0 && (lockedDistance < 0 || bestDistance <= lockedDistance + 1));
+
+        if (nearLocked || (lockedStillTopTier && !bestIsMuchBetter)) {
+            committedSpyTarget = lockedTarget;
+            return committedSpyTarget;
+        }
+
+        committedSpyTarget = bestTarget;
+        return committedSpyTarget;
+    }
+
+    private Point findBestSpyHuntTarget(BoardState board, Player aiPlayer, Player enemy, Point spyPos) {
         Point best = null;
-        int bestValue = -1;
+        int bestScore = Integer.MIN_VALUE;
         for (int y = 0; y < BoardState.ROWS; y++) {
             for (int x = 0; x < BoardState.COLS; x++) {
                 Point pos = new Point(x, y);
@@ -508,13 +695,33 @@ public class TraitorStrategy implements AIStrategy {
                 if (p == null || p.getOwner() != enemy) continue;
                 Rank rank = p.getRank();
                 if (!rank.isOfficer()) continue;
-                if (rank.getValue() > bestValue) {
-                    bestValue = rank.getValue();
+
+                int distance = safeSpyDistance(board, spyPos, pos, aiPlayer, enemy);
+                if (distance < 0) continue;
+
+                int score = rank.getValue() * 1_000 - distance * 80;
+                if (committedSpyTarget != null && committedSpyTarget.equals(pos)) {
+                    score += 400;
+                }
+
+                if (score > bestScore) {
+                    bestScore = score;
                     best = pos;
                 }
             }
         }
         return best;
+    }
+
+    private boolean isOfficerTarget(BoardState board, Point target, Player enemy) {
+        if (target == null) return false;
+        Piece p = board.getPieceAt(target).orElse(null);
+        return p != null && p.getOwner() == enemy && p.getRank().isOfficer();
+    }
+
+    private Rank rankAt(BoardState board, Point pos) {
+        Piece p = board.getPieceAt(pos).orElse(null);
+        return p != null ? p.getRank() : null;
     }
 
     private List<Point> findFriendlyHighOfficers(BoardState board, Player owner) {
@@ -759,6 +966,32 @@ public class TraitorStrategy implements AIStrategy {
 
     private int enemyBackRow(Player aiPlayer) {
         return aiPlayer == Player.PLAYER_ONE ? 0 : BoardState.ROWS - 1;
+    }
+
+    private int ownBackRow(Player player) {
+        return player == Player.PLAYER_ONE ? BoardState.ROWS - 1 : 0;
+    }
+
+    private boolean isInEnemyHalf(Point pos, Player aiPlayer) {
+        int midpoint = BoardState.ROWS / 2;
+        return aiPlayer == Player.PLAYER_ONE ? pos.y < midpoint : pos.y >= midpoint;
+    }
+
+    private int countWinningChallengesFrom(
+        BoardState board, Player aiPlayer, Player enemy, Point from
+    ) {
+        Piece ourPiece = board.getPieceAt(from).orElse(null);
+        if (ourPiece == null || ourPiece.getOwner() != aiPlayer) return 0;
+        int wins = 0;
+        for (Point adj : getAdjacentPoints(from)) {
+            Piece enemyPiece = board.getPieceAt(adj).orElse(null);
+            if (enemyPiece == null || enemyPiece.getOwner() != enemy) continue;
+            ChallengeResult result = RulesEngine.resolveChallenge(ourPiece.getRank(), enemyPiece.getRank());
+            if (result == ChallengeResult.ATTACKER_WINS) {
+                wins++;
+            }
+        }
+        return wins;
     }
 
     private int forwardDirection(Player player) {

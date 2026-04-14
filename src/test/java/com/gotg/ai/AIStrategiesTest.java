@@ -116,6 +116,35 @@ class AIStrategiesTest {
     }
 
     @Test
+    void traitorSpySticksToTopTargetInsteadOfGreedySideCapture() {
+        board.placePiece(new Piece(Rank.SPY, Player.PLAYER_TWO), new Point(4, 4));
+        board.placePiece(new Piece(Rank.GENERAL_OF_ARMY, Player.PLAYER_ONE), new Point(4, 6));
+        board.placePiece(new Piece(Rank.MAJOR_GENERAL, Player.PLAYER_ONE), new Point(5, 4));
+        board.placePiece(new Piece(Rank.PRIVATE, Player.PLAYER_ONE), new Point(6, 4));
+
+        TraitorStrategy traitor = new TraitorStrategy();
+        Move move = traitor.selectMove(board, knowledge, Player.PLAYER_TWO);
+
+        assertNotNull(move);
+        assertEquals(new Point(4, 4), move.from());
+        assertEquals(new Point(4, 5), move.to());
+        assertEquals(MoveType.NORMAL, move.type());
+    }
+
+    @Test
+    void traitorAvoidsBackRankDitheringWhenNoImmediateThreat() {
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 0));
+
+        TraitorStrategy traitor = new TraitorStrategy();
+        Move move = traitor.selectMove(board, knowledge, Player.PLAYER_TWO);
+
+        assertNotNull(move);
+        assertEquals(new Point(4, 0), move.from());
+        assertEquals(new Point(4, 1), move.to());
+        assertEquals(MoveType.NORMAL, move.type());
+    }
+
+    @Test
     void enumerateAllMovesFindsAllLegalMoves() {
         board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 4));
         board.placePiece(new Piece(Rank.SERGEANT, Player.PLAYER_TWO), new Point(0, 0));
