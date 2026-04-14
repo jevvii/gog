@@ -493,6 +493,10 @@ public class PieceRenderer {
     // -- Piece back: wax seal motif --
 
     public void renderPieceBack(Graphics2D g2d, Player owner, int x, int y, int size) {
+        renderPieceBack(g2d, owner, x, y, size, null);
+    }
+
+    public void renderPieceBack(Graphics2D g2d, Player owner, int x, int y, int size, Color overrideSealColor) {
         int margin = Constants.PIECE_MARGIN;
         int pw = size - margin * 2;
         int ph = size - margin * 2;
@@ -516,9 +520,11 @@ public class PieceRenderer {
 
         // Wax seal circle
         int sealSize = Math.min(pw, ph) / 2;
-        Color sealColor = (owner == Player.PLAYER_ONE)
-            ? new Color(0x0D, 0x1B, 0x4C, 180)
-            : new Color(0x8B, 0x00, 0x00, 180);
+        Color sealColor = overrideSealColor != null
+            ? new Color(overrideSealColor.getRed(), overrideSealColor.getGreen(), overrideSealColor.getBlue(), 180)
+            : (owner == Player.PLAYER_ONE
+                ? new Color(0x0D, 0x1B, 0x4C, 180)
+                : new Color(0x8B, 0x00, 0x00, 180));
         g2d.setColor(sealColor);
         g2d.fillOval(cx - sealSize / 2, cy - sealSize / 2, sealSize, sealSize);
 

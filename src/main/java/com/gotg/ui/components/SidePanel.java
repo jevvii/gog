@@ -1,5 +1,6 @@
 package com.gotg.ui.components;
 
+import com.gotg.ai.Difficulty;
 import com.gotg.data.Constants;
 import com.gotg.data.GameSettings;
 import com.gotg.events.GameStateListener;
@@ -17,7 +18,11 @@ public class SidePanel extends JPanel implements GameStateListener {
     private GameController controller;
     private DefaultListModel<String> moveLogModel;
     private JList<String> moveLogList;
+    private JLabel difficultyBanner;
+    private JPanel turnCard;
     private JLabel turnLabel;
+    private JLabel turnStatusLabel;
+    private int turnNumber = 1;
     private List<String> moveLog = new ArrayList<>();
     private static final int MAX_LOG_ENTRIES = 10;
 
@@ -34,12 +39,65 @@ public class SidePanel extends JPanel implements GameStateListener {
         setBackground(GameColors.BG_MID);
         setLayout(new BorderLayout(5, 5));
 
-        // Turn label at top
-        turnLabel = new JLabel("Turn: Player 1", SwingConstants.CENTER);
-        turnLabel.setFont(GameFonts.uiLarge());
-        turnLabel.setForeground(GameColors.TEXT_PRIMARY);
-        turnLabel.setBorder(BorderFactory.createEmptyBorder(10, 5, 10, 5));
-        add(turnLabel, BorderLayout.NORTH);
+        JPanel topPanel = new JPanel();
+        topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
+        topPanel.setBackground(GameColors.BG_MID);
+
+        difficultyBanner = new JLabel("", SwingConstants.CENTER);
+        difficultyBanner.setFont(GameFonts.uiSmall().deriveFont(Font.BOLD, 12f));
+        difficultyBanner.setOpaque(true);
+        difficultyBanner.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(GameColors.ORO_VIEJO, 1),
+            BorderFactory.createEmptyBorder(6, 8, 6, 8)
+        ));
+        difficultyBanner.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        turnCard = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int w = getWidth();
+                int h = getHeight();
+                GradientPaint gp = new GradientPaint(
+                    0, 0, new Color(0x29, 0x18, 0x0D, 230),
+                    0, h, new Color(0x15, 0x0B, 0x05, 235)
+                );
+                g2.setPaint(gp);
+                g2.fillRoundRect(0, 0, w - 1, h - 1, 16, 16);
+                g2.setColor(new Color(GameColors.ORO_VIEJO.getRed(), GameColors.ORO_VIEJO.getGreen(), GameColors.ORO_VIEJO.getBlue(), 170));
+                g2.setStroke(new BasicStroke(1.4f));
+                g2.drawRoundRect(0, 0, w - 1, h - 1, 16, 16);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        turnCard.setOpaque(false);
+        turnCard.setLayout(new BoxLayout(turnCard, BoxLayout.Y_AXIS));
+        turnCard.setMaximumSize(new Dimension(188, 66));
+        turnCard.setPreferredSize(new Dimension(188, 66));
+        turnCard.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        turnCard.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        turnLabel = new JLabel("", SwingConstants.CENTER);
+        turnLabel.setFont(GameFonts.titleSmall());
+        turnLabel.setForeground(GameColors.BRASS_PALE);
+        turnLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        turnStatusLabel = new JLabel("", SwingConstants.CENTER);
+        turnStatusLabel.setFont(GameFonts.uiSmall().deriveFont(Font.BOLD, 12f));
+        turnStatusLabel.setForeground(GameColors.TEXT_SECONDARY);
+        turnStatusLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        turnCard.add(turnLabel);
+        turnCard.add(Box.createVerticalStrut(2));
+        turnCard.add(turnStatusLabel);
+
+        topPanel.add(Box.createVerticalStrut(6));
+        topPanel.add(difficultyBanner);
+        topPanel.add(Box.createVerticalStrut(6));
+        topPanel.add(turnCard);
+        add(topPanel, BorderLayout.NORTH);
 
         // Center panel with captured pieces
         capturedPanel = createCapturedPanel();
@@ -70,6 +128,9 @@ public class SidePanel extends JPanel implements GameStateListener {
             "Move Log", 0, 0, GameFonts.uiSmall(), GameColors.ORO_BRILLANTE));
         scrollPane.setPreferredSize(new Dimension(180, 150));
         add(scrollPane, BorderLayout.SOUTH);
+
+        updateDifficultyBanner();
+        updateTurnIndicator();
     }
 
     private JPanel createCapturedPanel() {
@@ -143,7 +204,7 @@ public class SidePanel extends JPanel implements GameStateListener {
 
     @Override
     public void onTurnChanged(Player newPlayer) {
-        turnLabel.setText("Turn: " + (newPlayer == Player.PLAYER_ONE ? "Player 1" : "AI"));
+        updateTurnIndicator();
     }
 
     @Override
@@ -154,7 +215,10 @@ public class SidePanel extends JPanel implements GameStateListener {
 
     @Override
     public void onStateChanged(GameState old, GameState newState) {
-        // Could update based on game state if needed
+        updateTurnIndicator();
+        if (old == GameState.SETUP_PHASE || newState == GameState.PLAYER_TURN) {
+            updateDifficultyBanner();
+        }
     }
 
     @Override
@@ -162,12 +226,15 @@ public class SidePanel extends JPanel implements GameStateListener {
 
     @Override
     public void onGameOver(WinCondition cond, Player winner) {
-        turnLabel.setText("Game Over");
+        updateTurnIndicator();
         updateCapturedPieces();
     }
 
     @Override
-    public void onMoveMade(java.awt.Point from, java.awt.Point to) {}
+    public void onMoveMade(java.awt.Point from, java.awt.Point to) {
+        turnNumber++;
+        updateTurnIndicator();
+    }
 
     public void addMoveLogEntry(String entry) {
         moveLog.add(0, entry);
@@ -189,12 +256,56 @@ public class SidePanel extends JPanel implements GameStateListener {
     public void resetLogs() {
         moveLog.clear();
         moveLogModel.clear();
+        turnNumber = 1;
+        updateDifficultyBanner();
+        updateTurnIndicator();
         playerCapturesPanel.removeAll();
         playerCapturesPanel.revalidate();
         playerCapturesPanel.repaint();
         aiCapturesPanel.removeAll();
         aiCapturesPanel.revalidate();
         aiCapturesPanel.repaint();
+    }
+
+    private void updateTurnIndicator() {
+        GameState state = controller.getCurrentState();
+        Player current = controller.getCurrentPlayer();
+        String status = switch (state) {
+            case CHALLENGE_RESOLUTION -> "CHALLENGE RESOLVING";
+            case AI_THINKING -> "ENEMY CALCULATING";
+            case GAME_OVER -> "BATTLE ENDED";
+            default -> (current == Player.PLAYER_ONE ? "PLAYER COMMAND" : "ENEMY COMMAND");
+        };
+        Color statusColor = switch (state) {
+            case CHALLENGE_RESOLUTION -> GameColors.ORO_BRILLANTE;
+            case AI_THINKING -> GameColors.CARMESI;
+            case GAME_OVER -> GameColors.TEXT_SECONDARY;
+            default -> current == Player.PLAYER_ONE ? GameColors.AZULEJO_BLUE.brighter() : GameColors.CARMESI.brighter();
+        };
+        turnLabel.setText(String.format("TURN %02d", turnNumber));
+        turnStatusLabel.setText(status);
+        turnStatusLabel.setForeground(statusColor);
+    }
+
+    private void updateDifficultyBanner() {
+        Difficulty difficulty = controller.getAIStrategy() != null
+            ? controller.getAIStrategy().getDifficulty()
+            : Difficulty.CADET;
+        String subtitle = switch (difficulty) {
+            case CADET -> "Cadet \u2022 Fundamentalist";
+            case COMMANDER -> "Commander \u2022 Blitzkrieg";
+            case GENERAL -> "General \u2022 Puppet Master";
+            case TRAITOR -> "Traitor \u2022 Omniscient Defector";
+        };
+        Color bg = switch (difficulty) {
+            case CADET -> GameColors.AZULEJO_BLUE.darker();
+            case COMMANDER -> new Color(0xD9, 0x6A, 0x1A);
+            case GENERAL -> GameColors.BG_DARK;
+            case TRAITOR -> GameColors.CARMESI;
+        };
+        difficultyBanner.setBackground(bg);
+        difficultyBanner.setForeground(GameColors.BRASS_PALE);
+        difficultyBanner.setText("Difficulty: " + subtitle);
     }
 
     /**

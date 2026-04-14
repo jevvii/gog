@@ -30,14 +30,23 @@ public class ChallengeOverlay extends JPanel {
     private static final int VS_SIZE = 60;
     private static final int GAP = 40;
     private final PieceRenderer pieceRenderer;
+    private final Color aiDifficultyColor;
     private float shakeIntensity = 0f;
     private final boolean revealOpponentRank;
     
-    public ChallengeOverlay(Piece attacker, Piece defender, ChallengeResult result, boolean revealOpponentRank, Runnable onComplete) {
+    public ChallengeOverlay(
+        Piece attacker,
+        Piece defender,
+        ChallengeResult result,
+        boolean revealOpponentRank,
+        Color aiDifficultyColor,
+        Runnable onComplete
+    ) {
         this.attacker = attacker;
         this.defender = defender;
         this.result = result;
         this.revealOpponentRank = revealOpponentRank;
+        this.aiDifficultyColor = aiDifficultyColor != null ? aiDifficultyColor : new Color(0x8B, 0x00, 0x00);
         this.onComplete = onComplete;
         this.pieceRenderer = new PieceRenderer();
         setOpaque(true);
@@ -166,7 +175,7 @@ public class ChallengeOverlay extends JPanel {
         RoundRectangle2D cardShape = new RoundRectangle2D.Float(x, y, cardW, cardH, 12, 12);
         if (!showFront) {
             g2d.setColor(piece.getOwner() == Player.PLAYER_ONE ? 
-                new Color(0x0D, 0x1B, 0x4C) : new Color(0x8B, 0x00, 0x00));
+                new Color(0x0D, 0x1B, 0x4C) : aiDifficultyColor);
             g2d.fill(cardShape);
             g2d.setColor(new Color(255, 255, 255, 30));
             g2d.setStroke(new BasicStroke(2));
@@ -343,7 +352,7 @@ public class ChallengeOverlay extends JPanel {
         // Dark overlay with owner color tint
         Color ownerTint = piece.getOwner() == Player.PLAYER_ONE
             ? new Color(0x0D, 0x1B, 0x4C, 200)
-            : new Color(0x8B, 0x00, 0x00, 200);
+            : new Color(aiDifficultyColor.getRed(), aiDifficultyColor.getGreen(), aiDifficultyColor.getBlue(), 200);
         g2d.setColor(ownerTint);
         g2d.fillRoundRect(cx - cardW / 2, cy - cardH / 2, cardW, cardH, 12, 12);
 

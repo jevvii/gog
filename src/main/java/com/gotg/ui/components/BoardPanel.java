@@ -2,6 +2,7 @@ package com.gotg.ui.components;
 
 import com.gotg.audio.AudioManager;
 import com.gotg.audio.SoundEffect;
+import com.gotg.ai.Difficulty;
 import com.gotg.data.Constants;
 import com.gotg.events.GameStateListener;
 import com.gotg.game.*;
@@ -11,12 +12,14 @@ import com.gotg.ui.animation.AnimationEngine;
 import com.gotg.ui.theme.GameColors;
 import com.gotg.ui.theme.GameFonts;
 import java.awt.*;
+import java.awt.geom.Point2D;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 
 public class BoardPanel extends JPanel implements GameStateListener {
     private GameController controller;
@@ -28,6 +31,11 @@ public class BoardPanel extends JPanel implements GameStateListener {
     private Point lastMoveFrom;
     private Point lastMoveTo;
     private static final int COORDINATE_SIZE = 20;
+    private String cinematicBannerText;
+    private Color cinematicBannerAccent = GameColors.ORO_BRILLANTE;
+    private float cinematicBannerProgress = 1.0f;
+    private Timer cinematicBannerTimer;
+    private static final int BANNER_DURATION_MS = 2600;
 
     public BoardPanel(GameController controller, AnimationEngine animator) {
         this.controller = controller;
@@ -101,6 +109,7 @@ public class BoardPanel extends JPanel implements GameStateListener {
         drawBoard(g2d);
         drawHighlights(g2d);
         drawPieces(g2d);
+        drawCinematicBanner(g2d);
 
         g2d.dispose();
     }
@@ -236,7 +245,15 @@ public class BoardPanel extends JPanel implements GameStateListener {
                 if (animator.isAnimating() && animator.getAnimPiece() == piece) continue;
 
                 boolean faceUp = (piece.getOwner() == Player.PLAYER_ONE) || piece.isRevealed();
-                pieceRenderer.renderPiece(g2d, piece, x, y, Constants.CELL_SIZE, faceUp);
+                if (faceUp) {
+                    pieceRenderer.renderPieceFaceUp(g2d, piece, x, y, Constants.CELL_SIZE);
+                } else if (piece.getOwner() == Player.PLAYER_TWO) {
+                    pieceRenderer.renderPieceBack(
+                        g2d, piece.getOwner(), x, y, Constants.CELL_SIZE, getAiBackSealColor()
+                    );
+                } else {
+                    pieceRenderer.renderPieceBack(g2d, piece.getOwner(), x, y, Constants.CELL_SIZE);
+                }
             }
         }
 
@@ -250,6 +267,96 @@ public class BoardPanel extends JPanel implements GameStateListener {
             int curY = (int) (fromY + (toY - fromY) * t);
             pieceRenderer.renderPiece(g2d, animator.getAnimPiece(), curX, curY, Constants.CELL_SIZE, true);
         }
+    }
+
+    private Color getAiBackSealColor() {
+        Difficulty difficulty = controller.getAIStrategy() != null
+            ? controller.getAIStrategy().getDifficulty()
+            : Difficulty.CADET;
+        return switch (difficulty) {
+            case CADET -> GameColors.AZULEJO_BLUE;
+            case COMMANDER -> new Color(0xD9, 0x6A, 0x1A);
+            case GENERAL -> GameColors.ORO_VIEJO;
+            case TRAITOR -> GameColors.CARMESI;
+        };
+    }
+
+    public void showCinematicBanner(String text, Color accent) {
+        cinematicBannerText = text;
+        cinematicBannerAccent = accent != null ? accent : GameColors.ORO_BRILLANTE;
+        cinematicBannerProgress = 0f;
+        if (cinematicBannerTimer != null && cinematicBannerTimer.isRunning()) {
+            cinematicBannerTimer.stop();
+        }
+        cinematicBannerTimer = new Timer(16, e -> {
+            cinematicBannerProgress += 16f / BANNER_DURATION_MS;
+            if (cinematicBannerProgress >= 1f) {
+                cinematicBannerProgress = 1f;
+                cinematicBannerText = null;
+                ((Timer) e.getSource()).stop();
+            }
+            repaint();
+        });
+        cinematicBannerTimer.start();
+        repaint();
+    }
+
+    private void drawCinematicBanner(Graphics2D g2d) {
+        if (cinematicBannerText == null) return;
+
+        float p = cinematicBannerProgress;
+        float alpha;
+        if (p < 0.20f) alpha = p / 0.20f;
+        else if (p < 0.72f) alpha = 1f;
+        else alpha = Math.max(0f, 1f - ((p - 0.72f) / 0.28f));
+
+        int boardX = COORDINATE_SIZE;
+        int boardY = COORDINATE_SIZE;
+        int boardWidth = BoardState.COLS * Constants.CELL_SIZE;
+        int boardHeight = BoardState.ROWS * Constants.CELL_SIZE;
+        int cx = boardX + boardWidth / 2;
+        int cy = boardY + boardHeight / 2;
+        int w = boardWidth - 28;
+        int h = 112;
+        int x = cx - w / 2;
+        int y = cy - h / 2;
+
+        Graphics2D g = (Graphics2D) g2d.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+
+        float radius = w * 0.52f;
+        RadialGradientPaint glow = new RadialGradientPaint(
+            new Point2D.Float(cx, cy),
+            radius,
+            new float[] {0f, 0.55f, 1f},
+            new Color[] {
+                new Color(cinematicBannerAccent.getRed(), cinematicBannerAccent.getGreen(), cinematicBannerAccent.getBlue(), 135),
+                new Color(28, 14, 6, 105),
+                new Color(0, 0, 0, 0)
+            }
+        );
+        g.setPaint(glow);
+        g.fillRoundRect(x, y, w, h, 28, 28);
+
+        g.setColor(new Color(0, 0, 0, 95));
+        g.fillRoundRect(x + 10, y + 22, w - 20, h - 44, 22, 22);
+
+        g.setColor(new Color(GameColors.ORO_VIEJO.getRed(), GameColors.ORO_VIEJO.getGreen(), GameColors.ORO_VIEJO.getBlue(), 180));
+        g.setStroke(new BasicStroke(1.5f));
+        g.drawRoundRect(x + 10, y + 22, w - 20, h - 44, 22, 22);
+
+        Font font = GameFonts.titleLarge().deriveFont(Font.BOLD, 38f);
+        g.setFont(font);
+        FontMetrics fm = g.getFontMetrics();
+        int tx = cx - fm.stringWidth(cinematicBannerText) / 2;
+        int ty = cy + fm.getAscent() / 3;
+
+        g.setColor(new Color(0, 0, 0, 180));
+        g.drawString(cinematicBannerText, tx + 2, ty + 2);
+        g.setColor(new Color(GameColors.BRASS_PALE.getRed(), GameColors.BRASS_PALE.getGreen(), GameColors.BRASS_PALE.getBlue(), 255));
+        g.drawString(cinematicBannerText, tx, ty);
+        g.dispose();
     }
 
     private Point pixelToCell(Point pixel) {

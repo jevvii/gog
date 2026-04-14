@@ -2,6 +2,7 @@ package com.gotg.ui.screens;
 
 import com.gotg.audio.AudioManager;
 import com.gotg.audio.SoundEffect;
+import com.gotg.ai.Difficulty;
 import com.gotg.data.Constants;
 import com.gotg.data.GameSettings;
 import com.gotg.events.GameStateListener;
@@ -35,6 +36,7 @@ public class GameScreen extends JPanel implements GameStateListener {
 
     private JPanel pauseOverlay;
     private boolean paused = false;
+    private boolean introDifficultyBannerShown = false;
 
     public GameScreen(GameController controller, AnimationEngine animator, Runnable onGameOver, Runnable onExitToMenu) {
         this.controller = controller;
@@ -214,6 +216,10 @@ public class GameScreen extends JPanel implements GameStateListener {
             aiTimer.restart();
         } else if (newState == GameState.SETUP_PHASE) {
             sidePanel.resetLogs();
+            introDifficultyBannerShown = false;
+        } else if (oldState == GameState.SETUP_PHASE && newState == GameState.PLAYER_TURN && !introDifficultyBannerShown) {
+            showDifficultyBannerIntro();
+            introDifficultyBannerShown = true;
         }
     }
 
@@ -256,7 +262,13 @@ public class GameScreen extends JPanel implements GameStateListener {
 
     public void showChallengeAnimation(Point position, Piece attacker, Piece defender, ChallengeResult result) {
         boolean revealOpponentRank = GameSettings.getInstance().isRevealOpponentRank();
-        ChallengeOverlay overlay = new ChallengeOverlay(attacker, defender, result, revealOpponentRank, () -> {
+        ChallengeOverlay overlay = new ChallengeOverlay(
+            attacker,
+            defender,
+            result,
+            revealOpponentRank,
+            getDifficultyAccentColor(),
+            () -> {
             // Animation complete - restore glass pane and resume game flow
             JRootPane rootPane = getRootPane();
             if (rootPane != null) {
@@ -300,5 +312,31 @@ public class GameScreen extends JPanel implements GameStateListener {
         }
 
         showChallengeAnimation(position, attacker, defender, result);
+    }
+
+    private void showDifficultyBannerIntro() {
+        Difficulty difficulty = controller.getAIStrategy() != null
+            ? controller.getAIStrategy().getDifficulty()
+            : Difficulty.CADET;
+        String bannerText = switch (difficulty) {
+            case CADET -> "CADET";
+            case COMMANDER -> "COMMANDER";
+            case GENERAL -> "GENERAL";
+            case TRAITOR -> "TRAITOR";
+        };
+        Color accent = getDifficultyAccentColor();
+        boardPanel.showCinematicBanner(bannerText, accent);
+    }
+
+    private Color getDifficultyAccentColor() {
+        Difficulty difficulty = controller.getAIStrategy() != null
+            ? controller.getAIStrategy().getDifficulty()
+            : Difficulty.CADET;
+        return switch (difficulty) {
+            case CADET -> GameColors.AZULEJO_BLUE;
+            case COMMANDER -> new Color(0xD9, 0x6A, 0x1A);
+            case GENERAL -> GameColors.ORO_VIEJO;
+            case TRAITOR -> GameColors.CARMESI;
+        };
     }
 }
