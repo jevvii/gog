@@ -9,6 +9,8 @@ import com.gotg.data.Constants;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.geom.*;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,11 +25,12 @@ public class TutorialScreen extends JPanel {
     private JLabel stepCounterLabel;
     private JPanel dotsPanel;
 
-    private static final int TOTAL_STEPS = 12;
+    private static final int TOTAL_STEPS = 13;
 
     private static final String[] STEP_TITLES = {
         "Welcome, Commander",
         "The Battlefield",
+        "Setup Phase",
         "Your Arsenal",
         "Rank Hierarchy",
         "Movement",
@@ -43,6 +46,7 @@ public class TutorialScreen extends JPanel {
     private static final String[] STEP_NARRATIONS = {
         "Welcome to Game of the Generals — Salpakan! This Filipino strategy board game pits two commanders against each other in a battle of wits. Your pieces' ranks are hidden from your opponent, and theirs from you. Deception, memory, and courage are your greatest weapons.",
         "The battlefield is a 9×8 grid. Each player commands 21 pieces placed in their 3-row home territory. The narrow no-man's land between armies is where the fiercest fighting occurs. Position your forces wisely before the battle begins.",
+        "Setup is where battles are won. Drag pieces from the inventory into your 3 setup rows. You can drag pieces back out to change your mind, rearrange by dragging on-board pieces, use Randomize for a quick formation, then press Ready once all 21 pieces are placed. Keep your Flag hidden, protect it with layered guards, and avoid obvious patterns.",
         "Each player fields 21 pieces: 1 General of the Army, 1 General, 1 Lt. General, 1 Maj. General, 1 Brig. General, 1 Colonel, 1 Lt. Colonel, 1 Major, 1 Captain, 1 1st Lieutenant, 1 2nd Lieutenant, 1 Sergeant, 6 Privates, 2 Spies, and 1 Flag. Every piece matters.",
         "Rank determines combat outcome. Higher rank defeats lower rank — a General (13) beats a Captain (6). Officers range from Sergeant (3) to General of the Army (14). Below them, Privates (2) serve as Spy-catchers, Spies (0) are the officer-slayers, and the Flag (1) must be protected at all costs.",
         "Pieces move one square orthogonally — up, down, left, or right. No diagonal movement. No jumping over pieces. You cannot move onto a square occupied by your own piece. The Flag cannot move in standard rules — choose its hiding spot carefully during setup.",
@@ -62,6 +66,12 @@ public class TutorialScreen extends JPanel {
         add(buildTopBar(onBack), BorderLayout.NORTH);
         add(buildCenterPanel(), BorderLayout.CENTER);
         add(buildBottomPanel(onBack), BorderLayout.SOUTH);
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                updateStep();
+            }
+        });
 
         setupFadeTimer();
     }
@@ -166,7 +176,7 @@ public class TutorialScreen extends JPanel {
         panel.setOpaque(false);
         for (int i = 0; i < TOTAL_STEPS; i++) {
             JLabel dot = new JLabel("●");
-            dot.setFont(new Font("SansSerif", Font.PLAIN, 10));
+            dot.setFont(GameFonts.uiTiny().deriveFont(Font.BOLD, 11f));
             dot.setForeground(i == 0 ? GameColors.ORO_BRILLANTE : GameColors.TEXT_MUTED);
             panel.add(dot);
         }
@@ -212,7 +222,8 @@ public class TutorialScreen extends JPanel {
     }
 
     private String wrapHtml(String text) {
-        return "<html><p style='width:680px; line-height:1.5;'>" + text + "</p></html>";
+        int textWidth = Math.max(520, getWidth() - 140);
+        return "<html><div style='width:" + textWidth + "px; line-height:1.5; margin:0;'>" + text + "</div></html>";
     }
 
     // ══════════════════════════════════════════════════════════════
@@ -226,16 +237,17 @@ public class TutorialScreen extends JPanel {
         switch (currentStep) {
             case 0  -> drawWelcome(g, w, h);
             case 1  -> drawBattlefield(g, w, h);
-            case 2  -> drawArsenal(g, w, h);
-            case 3  -> drawRankHierarchy(g, w, h);
-            case 4  -> drawMovement(g, w, h);
-            case 5  -> drawChallenge(g, w, h);
-            case 6  -> drawSpyRules(g, w, h);
-            case 7  -> drawPrivateAndFlag(g, w, h);
-            case 8  -> drawEqualRank(g, w, h);
-            case 9  -> drawVictory(g, w, h);
-            case 10 -> drawStrategy(g, w, h);
-            case 11 -> drawReady(g, w, h);
+            case 2  -> drawSetupPhase(g, w, h);
+            case 3  -> drawArsenal(g, w, h);
+            case 4  -> drawRankHierarchy(g, w, h);
+            case 5  -> drawMovement(g, w, h);
+            case 6  -> drawChallenge(g, w, h);
+            case 7  -> drawSpyRules(g, w, h);
+            case 8  -> drawPrivateAndFlag(g, w, h);
+            case 9  -> drawEqualRank(g, w, h);
+            case 10 -> drawVictory(g, w, h);
+            case 11 -> drawStrategy(g, w, h);
+            case 12 -> drawReady(g, w, h);
         }
 
         g.setComposite(orig);
@@ -373,7 +385,82 @@ public class TutorialScreen extends JPanel {
         g.drawString(dim, w / 2 - fm.stringWidth(dim) / 2, oy + boardH + 38);
     }
 
-    // ── Step 2: Arsenal ──────────────────────────────────────────
+    // ── Step 2: Setup Phase ──────────────────────────────────────
+
+    private void drawSetupPhase(Graphics2D g, int w, int h) {
+        drawParchmentFrame(g, w, h);
+
+        int cell = 36;
+        int cols = 9;
+        int setupRows = 3;
+        int boardW = cols * cell;
+        int boardH = setupRows * cell;
+        int ox = 52;
+        int oy = 58;
+
+        g.setColor(GameColors.ORO_BRILLANTE);
+        g.setFont(GameFonts.bodyLarge());
+        FontMetrics fm = g.getFontMetrics();
+        String title = "SETUP ZONE (YOUR BACK 3 ROWS)";
+        g.drawString(title, ox + boardW / 2 - fm.stringWidth(title) / 2, oy - 14);
+
+        for (int r = 0; r < setupRows; r++) {
+            for (int c = 0; c < cols; c++) {
+                int x = ox + c * cell;
+                int y = oy + r * cell;
+                g.setColor((r + c) % 2 == 0 ? new Color(0x3A5090) : new Color(0x2A3A70));
+                g.fillRect(x, y, cell, cell);
+                g.setColor(new Color(0, 0, 0, 35));
+                g.drawRect(x, y, cell, cell);
+            }
+        }
+        g.setColor(GameColors.ORO_VIEJO);
+        g.setStroke(new BasicStroke(2f));
+        g.drawRect(ox, oy, boardW, boardH);
+
+        int invX = ox + boardW + 34;
+        int invY = oy - 4;
+        int invW = 250;
+        int invH = boardH + 10;
+        g.setColor(new Color(0x1A0E02));
+        g.fillRoundRect(invX, invY, invW, invH, 10, 10);
+        g.setColor(GameColors.ORO_VIEJO);
+        g.setStroke(new BasicStroke(1.2f));
+        g.drawRoundRect(invX, invY, invW, invH, 10, 10);
+        g.setColor(GameColors.ORO_BRILLANTE);
+        g.setFont(GameFonts.uiRegular());
+        g.drawString("PIECE INVENTORY", invX + 16, invY + 24);
+        g.setColor(GameColors.TEXT_SECONDARY);
+        g.setFont(GameFonts.uiSmall());
+        g.drawString("Drag from inventory \u2192 drop into setup cells", invX + 16, invY + 46);
+        g.drawString("Drag piece out to return it to inventory", invX + 16, invY + 66);
+        g.drawString("Drag placed piece to reposition it", invX + 16, invY + 86);
+        g.drawString("Counter must read 21 / 21 before READY", invX + 16, invY + 106);
+
+        int btnY = oy + boardH + 24;
+        drawSetupButton(g, ox + 40, btnY, 130, 34, "RANDOMIZE", GameColors.BG_LIGHT, GameColors.ORO_BRILLANTE);
+        drawSetupButton(g, ox + 190, btnY, 110, 34, "READY", GameColors.ORO_VIEJO, GameColors.BG_DARKEST);
+
+        g.setColor(GameColors.TEXT_MUTED);
+        g.setFont(GameFonts.uiSmall());
+        String tip = "Setup tip: Hide the Flag behind layered guards, not obvious corners every game.";
+        fm = g.getFontMetrics();
+        g.drawString(tip, w / 2 - fm.stringWidth(tip) / 2, btnY + 54);
+    }
+
+    private void drawSetupButton(Graphics2D g, int x, int y, int w, int h, String label, Color bg, Color fg) {
+        g.setColor(bg);
+        g.fillRoundRect(x, y, w, h, 8, 8);
+        g.setColor(GameColors.ORO_VIEJO.darker());
+        g.setStroke(new BasicStroke(1f));
+        g.drawRoundRect(x, y, w, h, 8, 8);
+        g.setColor(fg);
+        g.setFont(GameFonts.uiRegular().deriveFont(Font.BOLD));
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(label, x + w / 2 - fm.stringWidth(label) / 2, y + h / 2 + fm.getAscent() / 3);
+    }
+
+    // ── Step 3: Arsenal ──────────────────────────────────────────
 
     private void drawArsenal(Graphics2D g, int w, int h) {
         drawParchmentFrame(g, w, h);

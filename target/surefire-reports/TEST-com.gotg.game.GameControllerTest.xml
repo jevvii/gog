@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report-3.0.xsd" version="3.0" name="com.gotg.game.GameControllerTest" time="0.041" tests="28" errors="0" skipped="0" failures="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report-3.0.xsd" version="3.0" name="com.gotg.game.GameControllerTest" time="0.059" tests="28" errors="0" skipped="0" failures="0">
   <properties>
     <property name="java.specification.version" value="24"/>
     <property name="sun.jnu.encoding" value="UTF-8"/>
@@ -12,7 +12,7 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="US"/>
     <property name="sun.boot.library.path" value="/usr/lib/jvm/java-24-openjdk/lib"/>
-    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414192851026_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T19-28-50_940-jvmRun1 surefire-20260414192851026_1tmp surefire_0-20260414192851026_2tmp"/>
+    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414193736010_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T19-37-35_913-jvmRun1 surefire-20260414193736010_1tmp surefire_0-20260414193736010_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/test-classes:/home/javvii/Midterm/OOPR212/GOG/target/classes:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter/5.10.2/junit-jupiter-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.10.2/junit-jupiter-api-5.10.2.jar:/home/javvii/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-commons/1.10.2/junit-platform-commons-1.10.2.jar:/home/javvii/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.10.2/junit-jupiter-params-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.10.2/junit-jupiter-engine-5.10.2.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-engine/1.10.2/junit-platform-engine-1.10.2.jar:/home/javvii/.m2/repository/com/formdev/flatlaf/3.2.5/flatlaf-3.2.5.jar:"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -27,7 +27,7 @@
     <property name="line.separator" value="&#10;"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
-    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414192851026_3.jar"/>
+    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414193736010_3.jar"/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="24.0.2"/>
     <property name="user.name" value="javvii"/>
@@ -53,32 +53,32 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="68.0"/>
   </properties>
-  <testcase name="aiFlagMarch_movedToRow7_triggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.003"/>
+  <testcase name="aiFlagMarch_movedToRow7_triggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.004"/>
   <testcase name="startsInMainMenu" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="flagMarchTriggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.001"/>
-  <testcase name="transitionToPlayerTurn" classname="com.gotg.game.GameControllerTest" time="0.001"/>
-  <testcase name="aiFlagMarch_executeAITruncs_flagMarchDetected" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="playerCapturesAIFlagWithGeneralOfArmy" classname="com.gotg.game.GameControllerTest" time="0.001"/>
-  <testcase name="selectPieceAtPosition" classname="com.gotg.game.GameControllerTest" time="0.0"/>
+  <testcase name="transitionToPlayerTurn" classname="com.gotg.game.GameControllerTest" time="0.002"/>
+  <testcase name="aiFlagMarch_executeAITruncs_flagMarchDetected" classname="com.gotg.game.GameControllerTest" time="0.002"/>
+  <testcase name="playerCapturesAIFlagWithGeneralOfArmy" classname="com.gotg.game.GameControllerTest" time="0.002"/>
+  <testcase name="selectPieceAtPosition" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="placeAIPieces_placesAll21PiecesInPlayerTwoTerritory" classname="com.gotg.game.GameControllerTest" time="0.002"/>
-  <testcase name="moveMadeFiresOnFlagCapture" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="noRemainingEnemyPiecesTriggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.001"/>
-  <testcase name="flagCaptureTriggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="playerCapturesAIFlagWithSpy" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="aiNoLegalMovesTriggersPlayerWin" classname="com.gotg.game.GameControllerTest" time="0.001"/>
-  <testcase name="cannotSelectEnemyPiece" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="movePieceUpdatesBoard" classname="com.gotg.game.GameControllerTest" time="0.0"/>
+  <testcase name="moveMadeFiresOnFlagCapture" classname="com.gotg.game.GameControllerTest" time="0.001"/>
+  <testcase name="noRemainingEnemyPiecesTriggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.002"/>
+  <testcase name="flagCaptureTriggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.001"/>
+  <testcase name="playerCapturesAIFlagWithSpy" classname="com.gotg.game.GameControllerTest" time="0.001"/>
+  <testcase name="aiNoLegalMovesTriggersPlayerWin" classname="com.gotg.game.GameControllerTest" time="0.0"/>
+  <testcase name="cannotSelectEnemyPiece" classname="com.gotg.game.GameControllerTest" time="0.001"/>
+  <testcase name="movePieceUpdatesBoard" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="playerMovePiece_transitionsToAI_THINKING_whenPlayerOneCompletesMove" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="playerCapturesAIFlagWithPrivate" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="playerFlagMarch_movedToRow0_triggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="flagCapture_boardStateCorrectAfterCapture" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="aiFlagMarch_flagAtRow7_triggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.001"/>
-  <testcase name="moveMadeEventFiresOnPlayerMove" classname="com.gotg.game.GameControllerTest" time="0.0"/>
+  <testcase name="moveMadeEventFiresOnPlayerMove" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="movePieceSwitchesTurn" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="cannotSelectInMainMenu" classname="com.gotg.game.GameControllerTest" time="0.001"/>
   <testcase name="moveMadeEventFiresOnFlagCapture" classname="com.gotg.game.GameControllerTest" time="0.001"/>
-  <testcase name="startGameResetsState" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="transitionToSetupPhase" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="playerFlagMarch_player1FlagAtRow0_triggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.0"/>
-  <testcase name="flagCaptureEndsGameImmediately_noTurnSwitch" classname="com.gotg.game.GameControllerTest" time="0.0"/>
+  <testcase name="startGameResetsState" classname="com.gotg.game.GameControllerTest" time="0.001"/>
+  <testcase name="transitionToSetupPhase" classname="com.gotg.game.GameControllerTest" time="0.001"/>
+  <testcase name="playerFlagMarch_player1FlagAtRow0_triggersGameOver" classname="com.gotg.game.GameControllerTest" time="0.001"/>
+  <testcase name="flagCaptureEndsGameImmediately_noTurnSwitch" classname="com.gotg.game.GameControllerTest" time="0.001"/>
 </testsuite>
