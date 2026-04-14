@@ -105,13 +105,13 @@ public class SetupScreen extends JPanel {
                     int row = e.getY() / Constants.CELL_SIZE;
                     int setupRow = row - 5;
 
-                    if (col >= 0 && col < BoardState.COLS && setupRow >= 0 && setupRow < Constants.SETUP_ROWS) {
+                  if (col >= 0 && col < BoardState.COLS && setupRow >= 0 && setupRow < Constants.SETUP_ROWS) {
                         if (setupGrid[setupRow][col] != null && selectedRank == null) {
                             // Pickup from board
                             Rank pickedUp = setupGrid[setupRow][col];
                             startDragFromBoard(setupRow, col, pickedUp);
                         }
-                    }
+                   }
                 }
 
                 @Override
@@ -136,11 +136,9 @@ public class SetupScreen extends JPanel {
 
                     if (pieceTrayPanel.contains(trayPoint)) {
                         // Return to inventory
-                        if (dragFromInventory) {
-                            // Was from inventory, returning - just return the piece (counter unchanged)
-                            inventory.returnOne(selectedRank);
-                            pieceTrayPanel.updateButton(selectedRank);
-                        } else {
+                       if (dragFromInventory) {
+                           // Was from inventory, returning - piece was never removed, nothing to undo
+                       } else {
                             // Was from board, returning to inventory - decrement counter
                             pieceTrayPanel.returnToInventory(selectedRank);
                             piecesPlaced--;
@@ -150,32 +148,27 @@ public class SetupScreen extends JPanel {
                         if (setupGrid[setupRow][col] == null) {
                             // Place on board
                             setupGrid[setupRow][col] = selectedRank;
-                            if (dragFromInventory) {
-                                // Coming from inventory - increment counter
-                                piecesPlaced++;
-                            }
+                           if (dragFromInventory) {
+                               // Coming from inventory - commit to board, decrement inventory
+                               inventory.placeOne(selectedRank);
+                               pieceTrayPanel.updateButton(selectedRank);
+                               pieceTrayPanel.clearSelection();
+                               piecesPlaced++;
+                           }
                             // If coming from board (relocating), counter stays the same
                             updateCountLabel();
                         } else {
                             // Cell occupied - restore to original
-                            restoreToOriginalPosition();
-                            if (dragFromInventory) {
-                                // Return inventory piece back
-                                inventory.returnOne(selectedRank);
-                                pieceTrayPanel.updateButton(selectedRank);
-                            }
+                           restoreToOriginalPosition();
+                           // dragFromInventory: piece was never removed, nothing to undo
                         }
                     } else {
                         // Released outside valid area (neutral zone, enemy territory, or off-board)
-                        restoreToOriginalPosition();
-                        if (dragFromInventory) {
-                            // Return inventory piece back
-                            inventory.returnOne(selectedRank);
-                            pieceTrayPanel.updateButton(selectedRank);
-                        }
-                    }
+                       restoreToOriginalPosition();
+                       // dragFromInventory: piece was never removed, nothing to undo
+                   }
 
-                    endDrag();
+                   endDrag();
                 }
 
                 @Override public void mouseClicked(MouseEvent e) {}
@@ -233,8 +226,6 @@ public class SetupScreen extends JPanel {
             dragFromInventory = true;
             dragPosition = null;
             originalPosition = null; // No board position for inventory drags
-            inventory.placeOne(rank);
-            pieceTrayPanel.updateButton(rank);
         }
 
         void startDragFromBoard(int setupRow, int col, Rank rank) {
@@ -523,6 +514,13 @@ public class SetupScreen extends JPanel {
         boolean isWithinBounds(Point screenPoint) {
             SwingUtilities.convertPointFromScreen(screenPoint, this);
             return contains(screenPoint);
+        }
+
+        void clearSelection() {
+            if (selectedCard != null) {
+                selectedCard.setSelected(false);
+                selectedCard = null;
+            }
         }
     }
 

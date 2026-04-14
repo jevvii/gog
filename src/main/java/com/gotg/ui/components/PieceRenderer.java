@@ -20,7 +20,7 @@ public class PieceRenderer {
         }
     }
 
-    public void renderPieceFaceUp(Graphics2D g2d, Piece piece, int x, int y, int size) {
+    public void renderPieceFaceUp(Graphics2D g2d, Piece piece, int x, int y, int size, boolean usePhilippineStyle) {
         int margin = Constants.PIECE_MARGIN;
         int pw = size - margin * 2;
         int ph = size - margin * 2;
@@ -38,15 +38,19 @@ public class PieceRenderer {
         // Tiered border based on rank
         drawTierBorder(g2d, shield, piece.getRank(), px, py, pw, ph);
 
-        // Draw rank content - pass player to determine style
+        // Draw rank content - pass style flag to determine icons
         Rank rank = piece.getRank();
         if (rank == Rank.FLAG) {
             drawBanderaIcon(g2d, px + pw / 2, py + ph / 2, Math.min(pw, ph) / 2);
         } else if (rank == Rank.SPY) {
             drawDaggerIcon(g2d, px + pw / 2, py + ph / 2, Math.min(pw, ph) / 2);
         } else {
-            drawRankContent(g2d, rank, piece.getOwner(), px, py, pw, ph);
+            drawRankContent(g2d, rank, piece.getOwner(), px, py, pw, ph, usePhilippineStyle);
         }
+    }
+
+    public void renderPieceFaceUp(Graphics2D g2d, Piece piece, int x, int y, int size) {
+        renderPieceFaceUp(g2d, piece, x, y, size, piece.getOwner() == Player.PLAYER_ONE);
     }
 
     // -- Escutcheon (heraldic shield) shape --
@@ -152,13 +156,12 @@ public class PieceRenderer {
 
     // -- Rank content dispatch --
 
-    private void drawRankContent(Graphics2D g2d, Rank rank, Player owner, int px, int py, int pw, int ph) {
+    private void drawRankContent(Graphics2D g2d, Rank rank, Player owner, int px, int py, int pw, int ph, boolean usePhilippineStyle) {
         int centerX = px + pw / 2;
         int insigniaSize = pw / 5;
         int value = rank.getValue();
 
-        // Use Philippine style for Player, Spanish style for AI
-        boolean isPhilippineStyle = (owner == Player.PLAYER_ONE);
+        boolean isPhilippineStyle = usePhilippineStyle;
 
         // Draw insignia based on rank tier and style
         if (value >= 10) {
@@ -200,7 +203,7 @@ public class PieceRenderer {
         }
 
         // Draw rank abbreviation below insignia
-        drawRankAbbreviation(g2d, rank, owner, centerX, py + (int)(ph * 0.75), insigniaSize);
+        drawRankAbbreviation(g2d, rank, owner, centerX, py + (int)(ph * 0.75), insigniaSize, usePhilippineStyle);
     }
 
     // -- Philippine Style Insignia --
@@ -377,11 +380,11 @@ public class PieceRenderer {
 
     // -- Rank abbreviation --
 
-    private void drawRankAbbreviation(Graphics2D g2d, Rank rank, Player owner, int cx, int y, int size) {
+    private void drawRankAbbreviation(Graphics2D g2d, Rank rank, Player owner, int cx, int y, int size, boolean usePhilippineStyle) {
         g2d.setColor(GameColors.TEXT_PRIMARY);
         g2d.setFont(GameFonts.pieceLabel());
         FontMetrics fm = g2d.getFontMetrics();
-        String abbr = isPhilippineAbbreviation(owner) ? getPhilippineAbbreviation(rank) : rank.getSymbol();
+        String abbr = usePhilippineStyle ? getPhilippineAbbreviation(rank) : rank.getSymbol();
         int x = cx - fm.stringWidth(abbr) / 2;
         g2d.drawString(abbr, x, y);
     }

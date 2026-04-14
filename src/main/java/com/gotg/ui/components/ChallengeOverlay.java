@@ -197,7 +197,7 @@ public class ChallengeOverlay extends JPanel {
             if (isOpponentPiece && !revealOpponentRank) {
                 drawMysteryCard(g2d, piece, cx, cy, cardW, cardH);
             } else {
-                pieceRenderer.renderPieceFaceUp(g2d, piece, pieceX, pieceY, pieceSize);
+                pieceRenderer.renderPieceFaceUp(g2d, piece, pieceX, pieceY, pieceSize, true);
             }
             drawCornerDecoration(g2d, x + 8, y + 8, 10);
             drawCornerDecoration(g2d, x + cardW - 18, y + 8, 10);
