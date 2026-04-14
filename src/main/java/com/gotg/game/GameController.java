@@ -16,7 +16,9 @@ import com.gotg.pieces.Player;
 import com.gotg.pieces.Rank;
 import java.awt.Point;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class GameController {
     private GameState currentState = GameState.MAIN_MENU;
@@ -24,6 +26,7 @@ public class GameController {
     private Player currentPlayer = Player.PLAYER_ONE;
     private Point selectedPosition;
     private final List<GameStateListener> listeners = new ArrayList<>();
+    private final Map<String, Integer> positionHistory = new HashMap<>();
     private AIStrategy aiStrategy;
     private AIKnowledgeModel aiKnowledge;
     private Runnable pendingChallengeCompletion;
@@ -66,6 +69,7 @@ public class GameController {
         Piece target = boardState.getPieceAt(to).orElse(null);
 
         if (target != null && target.getOwner() != currentPlayer) {
+            positionHistory.clear(); // Capture resets repetition history
             transitionTo(GameState.CHALLENGE_RESOLUTION);
             ChallengeResult result = boardState.executeChallenge(attacker, target);
             notifyBoardChanged();
@@ -107,6 +111,7 @@ public class GameController {
             boardState.removePiece(from);
             boardState.placePiece(attacker, to);
             notifyBoardChanged();
+            updatePositionHistory();
         }
 
         selectedPosition = null;
@@ -118,6 +123,14 @@ public class GameController {
     }
 
     public void checkWinCondition() {
+        // Position repetition (3-fold)
+        String currentSnapshot = boardState.getStateSnapshot(currentPlayer);
+        if (positionHistory.getOrDefault(currentSnapshot, 0) >= 3) {
+            transitionTo(GameState.GAME_OVER);
+            notifyGameOver(WinCondition.STALEMATE, null);
+            return;
+        }
+
         // Flag march: check BOTH players for flag-at-enemy-back-row
         if (boardState.isFlagAtEnemyBackRow(Player.PLAYER_ONE)) {
             transitionTo(GameState.GAME_OVER);
@@ -158,6 +171,7 @@ public class GameController {
         boardState = new BoardState();
         currentPlayer = Player.PLAYER_ONE;
         selectedPosition = null;
+        positionHistory.clear();
         if (aiStrategy != null) {
             aiStrategy.reset();
         }
@@ -204,6 +218,7 @@ public class GameController {
         Piece target = boardState.getPieceAt(aiMove.to()).orElse(null);
 
         if (target != null && target.getOwner() != Player.PLAYER_TWO) {
+            positionHistory.clear(); // Capture resets repetition history
             ChallengeResult result = boardState.executeChallenge(attacker, target);
             notifyBoardChanged();
             // Notify listeners about challenge for animation
@@ -243,6 +258,7 @@ public class GameController {
             boardState.removePiece(aiMove.from());
             boardState.placePiece(attacker, aiMove.to());
             notifyBoardChanged();
+            updatePositionHistory();
         }
 
         notifyMoveMade(aiMove.from(), aiMove.to());
@@ -256,6 +272,11 @@ public class GameController {
 
     public AIStrategy getAIStrategy() { return aiStrategy; }
     public AIKnowledgeModel getAIKnowledge() { return aiKnowledge; }
+
+    private void updatePositionHistory() {
+        String snapshot = boardState.getStateSnapshot(currentPlayer);
+        positionHistory.put(snapshot, positionHistory.getOrDefault(snapshot, 0) + 1);
+    }
 
     private void notifyStateChanged(GameState oldState, GameState newState) {
         for (GameStateListener l : listeners) {

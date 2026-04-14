@@ -57,6 +57,7 @@ public class VictoryScreen extends JPanel {
             case FLAG_CAPTURED -> "Flag Captured";
             case FLAG_MARCH -> "Flag March";
             case RESIGNATION -> "Opponent Resigned";
+            case STALEMATE -> "3-Fold Repetition (Stalemate)";
         } : "Game Over";
         JLabel reasonLabel = new JLabel(reasonText, SwingConstants.CENTER);
         reasonLabel.setForeground(GameColors.TEXT_SECONDARY);

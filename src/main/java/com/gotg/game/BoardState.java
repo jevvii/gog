@@ -155,6 +155,24 @@ public class BoardState {
             : Collections.unmodifiableList(capturedByP2);
     }
 
+    public String getStateSnapshot(Player currentPlayer) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(currentPlayer).append(":");
+        for (int y = 0; y < ROWS; y++) {
+            for (int x = 0; x < COLS; x++) {
+                Piece p = grid[y][x];
+                if (p == null) {
+                    sb.append(".");
+                } else {
+                    sb.append(p.getOwner() == Player.PLAYER_ONE ? "1" : "2");
+                    sb.append(p.getRank().getValue());
+                }
+                sb.append("|");
+            }
+        }
+        return sb.toString();
+    }
+
     private boolean isInBounds(Point pos) {
         return pos.x >= 0 && pos.x < COLS && pos.y >= 0 && pos.y < ROWS;
     }
