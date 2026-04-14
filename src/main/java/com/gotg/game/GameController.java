@@ -158,6 +158,12 @@ public class GameController {
         boardState = new BoardState();
         currentPlayer = Player.PLAYER_ONE;
         selectedPosition = null;
+        if (aiStrategy != null) {
+            aiStrategy.reset();
+        }
+        if (aiKnowledge != null) {
+            aiKnowledge = new AIKnowledgeModel(Player.PLAYER_TWO);
+        }
         transitionTo(GameState.SETUP_PHASE);
     }
 
@@ -168,6 +174,7 @@ public class GameController {
             case GENERAL -> new GeneralStrategy();
             case TRAITOR -> new TraitorStrategy();
         };
+        this.aiStrategy.reset();
         this.aiKnowledge = new AIKnowledgeModel(Player.PLAYER_TWO);
     }
 

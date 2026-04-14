@@ -4,6 +4,7 @@
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ai/CommanderStrategy.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ai/Difficulty.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ai/GeneralStrategy.java
+/home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ai/ReinforcementModel.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ai/TraitorStrategy.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/audio/AudioManager.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/audio/SoundEffect.java
