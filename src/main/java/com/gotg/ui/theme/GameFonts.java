@@ -26,28 +26,24 @@ public final class GameFonts {
     public static void loadFonts() {
         if (loaded) return;
 
+        // Load primary bundled families first for deterministic cross-platform rendering.
+        cinzelRegular = loadOrFallback("/fonts/Cinzel-Regular.ttf", 24f, new Font("Serif", Font.PLAIN, 24));
+        cinzelBold = loadOrFallback("/fonts/Cinzel-Bold.ttf", 24f, new Font("Serif", Font.BOLD, 24));
+        robotoRegular = loadOrFallback("/fonts/Roboto-Regular.ttf", 14f, new Font("SansSerif", Font.PLAIN, 14));
+        robotoBold = loadOrFallback("/fonts/Roboto-Bold.ttf", 14f, new Font("SansSerif", Font.BOLD, 14));
+
+        // Garamond resources are optional; if absent, use bundled Roboto for consistent UX.
+        garamondRegular = loadOrFallback("/fonts/EBGaramond-Regular.ttf", 14f, robotoRegular);
+        garamondBold = loadOrFallback("/fonts/EBGaramond-Bold.ttf", 14f, robotoBold);
+
+        loaded = true;
+    }
+
+    private static Font loadOrFallback(String resourcePath, float defaultSize, Font fallback) {
         try {
-            // Load Cinzel for titles
-            cinzelRegular = loadFont("/fonts/Cinzel-Regular.ttf", 24f);
-            cinzelBold = loadFont("/fonts/Cinzel-Bold.ttf", 24f);
-
-            // Load EB Garamond for body/narration
-            garamondRegular = loadFont("/fonts/EBGaramond-Regular.ttf", 14f);
-            garamondBold = loadFont("/fonts/EBGaramond-Bold.ttf", 14f);
-
-            // Load Roboto for UI
-            robotoRegular = loadFont("/fonts/Roboto-Regular.ttf", 14f);
-            robotoBold = loadFont("/fonts/Roboto-Bold.ttf", 14f);
-
-            loaded = true;
+            return loadFont(resourcePath, defaultSize);
         } catch (Exception e) {
-            // Fallback to system fonts
-            cinzelRegular = new Font("Georgia", Font.PLAIN, 24);
-            cinzelBold = new Font("Georgia", Font.BOLD, 24);
-            garamondRegular = new Font("Georgia", Font.PLAIN, 14);
-            garamondBold = new Font("Georgia", Font.BOLD, 14);
-            robotoRegular = new Font("SansSerif", Font.PLAIN, 14);
-            robotoBold = new Font("SansSerif", Font.BOLD, 14);
+            return fallback.deriveFont(defaultSize);
         }
     }
 

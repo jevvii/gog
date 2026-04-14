@@ -12,7 +12,7 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="US"/>
     <property name="sun.boot.library.path" value="/usr/lib/jvm/java-24-openjdk/lib"/>
-    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414193736010_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T19-37-35_913-jvmRun1 surefire-20260414193736010_1tmp surefire_0-20260414193736010_2tmp"/>
+    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414202430014_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T20-24-29_898-jvmRun1 surefire-20260414202430014_1tmp surefire_0-20260414202430014_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/test-classes:/home/javvii/Midterm/OOPR212/GOG/target/classes:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter/5.10.2/junit-jupiter-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.10.2/junit-jupiter-api-5.10.2.jar:/home/javvii/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-commons/1.10.2/junit-platform-commons-1.10.2.jar:/home/javvii/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.10.2/junit-jupiter-params-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.10.2/junit-jupiter-engine-5.10.2.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-engine/1.10.2/junit-platform-engine-1.10.2.jar:/home/javvii/.m2/repository/com/formdev/flatlaf/3.2.5/flatlaf-3.2.5.jar:"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -27,7 +27,7 @@
     <property name="line.separator" value="&#10;"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
-    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414193736010_3.jar"/>
+    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414202430014_3.jar"/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="24.0.2"/>
     <property name="user.name" value="javvii"/>
@@ -53,13 +53,13 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="68.0"/>
   </properties>
-  <testcase name="observeEnemyMoveTracksForwardAndChallengeCounts" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.001"/>
-  <testcase name="observeEnemyMoveTracksPerPieceMoveCount" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.0"/>
+  <testcase name="observeEnemyMoveTracksForwardAndChallengeCounts" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.0"/>
+  <testcase name="observeEnemyMoveTracksPerPieceMoveCount" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.001"/>
   <testcase name="isRevealedReturnsTrueAfterChallenge" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.001"/>
   <testcase name="getRemainingCountReturnsCorrectValue" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.001"/>
-  <testcase name="removeEnemyAtClearsMoveCount" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.0"/>
-  <testcase name="unknownPositionHasUniformDistribution" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.003"/>
-  <testcase name="updateAfterCaptureReducesRemainingCount" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.0"/>
-  <testcase name="updateFromChallengeRevealsRank" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.0"/>
+  <testcase name="removeEnemyAtClearsMoveCount" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.001"/>
+  <testcase name="unknownPositionHasUniformDistribution" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.004"/>
+  <testcase name="updateAfterCaptureReducesRemainingCount" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.001"/>
+  <testcase name="updateFromChallengeRevealsRank" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.001"/>
   <testcase name="isRevealedReturnsFalseForUnknown" classname="com.gotg.ai.AIKnowledgeModelTest" time="0.0"/>
 </testsuite>
