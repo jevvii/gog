@@ -12,7 +12,7 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="US"/>
     <property name="sun.boot.library.path" value="/usr/lib/jvm/java-24-openjdk/lib"/>
-    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414202430014_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T20-24-29_898-jvmRun1 surefire-20260414202430014_1tmp surefire_0-20260414202430014_2tmp"/>
+    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414212023106_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T21-20-22_934-jvmRun1 surefire-20260414212023106_1tmp surefire_0-20260414212023106_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/test-classes:/home/javvii/Midterm/OOPR212/GOG/target/classes:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter/5.10.2/junit-jupiter-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.10.2/junit-jupiter-api-5.10.2.jar:/home/javvii/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-commons/1.10.2/junit-platform-commons-1.10.2.jar:/home/javvii/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.10.2/junit-jupiter-params-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.10.2/junit-jupiter-engine-5.10.2.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-engine/1.10.2/junit-platform-engine-1.10.2.jar:/home/javvii/.m2/repository/com/formdev/flatlaf/3.2.5/flatlaf-3.2.5.jar:"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -27,13 +27,13 @@
     <property name="line.separator" value="&#10;"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
-    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414202430014_3.jar"/>
+    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414212023106_3.jar"/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="24.0.2"/>
     <property name="user.name" value="javvii"/>
     <property name="stdout.encoding" value="UTF-8"/>
     <property name="path.separator" value=":"/>
-    <property name="os.version" value="6.19.6-arch1-1"/>
+    <property name="os.version" value="6.19.11-arch1-1"/>
     <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
     <property name="file.encoding" value="UTF-8"/>
     <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
@@ -53,8 +53,8 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="68.0"/>
   </properties>
-  <testcase name="playerHasTwoValues" classname="com.gotg.pieces.PlayerTest" time="0.001"/>
-  <testcase name="opponentReturnsOtherPlayer" classname="com.gotg.pieces.PlayerTest" time="0.001"/>
-  <testcase name="playerTwoHasCrimsonColor" classname="com.gotg.pieces.PlayerTest" time="0.001"/>
+  <testcase name="playerHasTwoValues" classname="com.gotg.pieces.PlayerTest" time="0.0"/>
+  <testcase name="opponentReturnsOtherPlayer" classname="com.gotg.pieces.PlayerTest" time="0.0"/>
+  <testcase name="playerTwoHasCrimsonColor" classname="com.gotg.pieces.PlayerTest" time="0.0"/>
   <testcase name="playerOneHasNavyColor" classname="com.gotg.pieces.PlayerTest" time="0.001"/>
 </testsuite>

@@ -36,12 +36,16 @@ public class MainMenuScreen extends JPanel {
 
         diffCardsPanel = createDifficultyPanel();
         gbc.gridy = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
         add(diffCardsPanel, gbc);
 
         descriptionLabel = new JLabel(selectedDifficulty.getDescription(), SwingConstants.CENTER);
         descriptionLabel.setFont(GameFonts.uiRegular());
         descriptionLabel.setForeground(GameColors.TEXT_MUTED);
         gbc.gridy = 3;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0.0;
         add(descriptionLabel, gbc);
 
         updateSelection();
@@ -105,8 +109,9 @@ public class MainMenuScreen extends JPanel {
     }
 
     private JPanel createDifficultyPanel() {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 15, 0));
+        JPanel panel = new JPanel(new GridLayout(1, Difficulty.values().length, 15, 0));
         panel.setOpaque(false);
+        panel.setPreferredSize(new Dimension(560, 100));
 
         for (Difficulty diff : Difficulty.values()) {
             DifficultyCard card = new DifficultyCard(diff);
