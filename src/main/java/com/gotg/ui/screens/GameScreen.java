@@ -212,6 +212,8 @@ public class GameScreen extends JPanel implements GameStateListener {
                 (int)(Math.random() * (Constants.AI_DELAY_MAX_MS - Constants.AI_DELAY_MIN_MS));
             aiTimer.setInitialDelay(delay);
             aiTimer.restart();
+        } else if (newState == GameState.SETUP_PHASE) {
+            sidePanel.resetLogs();
         }
     }
 

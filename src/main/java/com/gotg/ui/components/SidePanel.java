@@ -1,6 +1,7 @@
 package com.gotg.ui.components;
 
 import com.gotg.data.Constants;
+import com.gotg.data.GameSettings;
 import com.gotg.events.GameStateListener;
 import com.gotg.game.*;
 import com.gotg.pieces.Piece;
@@ -92,7 +93,7 @@ public class SidePanel extends JPanel implements GameStateListener {
 
         playerCapturesPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
         playerCapturesPanel.setBackground(GameColors.SEPPIA_PARCHMENT);
-        playerCapturesPanel.setPreferredSize(new Dimension(180, 60));
+        playerCapturesPanel.setPreferredSize(new Dimension(180, 80));
         panel.add(playerCapturesPanel);
 
         // AI captures section
@@ -105,7 +106,7 @@ public class SidePanel extends JPanel implements GameStateListener {
 
         aiCapturesPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
         aiCapturesPanel.setBackground(GameColors.SEPPIA_PARCHMENT);
-        aiCapturesPanel.setPreferredSize(new Dimension(180, 60));
+        aiCapturesPanel.setPreferredSize(new Dimension(180, 80));
         panel.add(aiCapturesPanel);
 
         panel.add(Box.createVerticalGlue());
@@ -117,20 +118,24 @@ public class SidePanel extends JPanel implements GameStateListener {
         BoardState boardState = controller.getBoardState();
         if (boardState == null) return;
 
-        // Update player 1 captures (pieces captured by player 1)
+        boolean revealOpponent = GameSettings.getInstance().isRevealOpponentRank();
+
+        // Update player 1 captures (enemy pieces captured by player 1)
+        // These are always revealed since the player saw them in battle
         playerCapturesPanel.removeAll();
         List<Piece> p1Captures = boardState.getCapturedPieces(Player.PLAYER_ONE);
         for (Piece piece : p1Captures) {
-            playerCapturesPanel.add(new CapturedPieceIcon(piece, 24));
+            playerCapturesPanel.add(new CapturedPieceIcon(piece, 36, true));
         }
         playerCapturesPanel.revalidate();
         playerCapturesPanel.repaint();
 
-        // Update AI captures (pieces captured by AI)
+        // Update AI captures (player pieces captured by AI)
+        // Only reveal rank if setting is enabled; otherwise show face-down
         aiCapturesPanel.removeAll();
         List<Piece> aiCaptures = boardState.getCapturedPieces(Player.PLAYER_TWO);
         for (Piece piece : aiCaptures) {
-            aiCapturesPanel.add(new CapturedPieceIcon(piece, 24));
+            aiCapturesPanel.add(new CapturedPieceIcon(piece, 36, revealOpponent));
         }
         aiCapturesPanel.revalidate();
         aiCapturesPanel.repaint();
@@ -178,17 +183,37 @@ public class SidePanel extends JPanel implements GameStateListener {
 
 
     /**
+     * Clears all move log entries and captured pieces displays.
+     * Should be called when starting a new game.
+     */
+    public void resetLogs() {
+        moveLog.clear();
+        moveLogModel.clear();
+        playerCapturesPanel.removeAll();
+        playerCapturesPanel.revalidate();
+        playerCapturesPanel.repaint();
+        aiCapturesPanel.removeAll();
+        aiCapturesPanel.revalidate();
+        aiCapturesPanel.repaint();
+    }
+
+    /**
      * A small component that displays a captured piece as a mini icon
      */
-    private static class CapturedPieceIcon extends JComponent {
+    private class CapturedPieceIcon extends JComponent {
         private final Piece piece;
         private final int size;
-        private final PieceRenderer renderer;
+        private final boolean showRank;
 
-        public CapturedPieceIcon(Piece piece, int size) {
+        /**
+         * @param piece the captured piece to display
+         * @param size   icon size in pixels
+         * @param showRank whether to reveal the piece's rank (face-up) or show it face-down
+         */
+        public CapturedPieceIcon(Piece piece, int size, boolean showRank) {
             this.piece = piece;
             this.size = size;
-            this.renderer = new PieceRenderer();
+            this.showRank = showRank;
             setPreferredSize(new Dimension(size, size));
             setSize(size, size);
         }
@@ -199,10 +224,96 @@ public class SidePanel extends JPanel implements GameStateListener {
             Graphics2D g2d = (Graphics2D) g.create();
             g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-            // Render the piece face up (since it's captured, it's revealed)
-            renderer.renderPieceFaceUp(g2d, piece, 0, 0, size);
+            int margin = 2;
+            int pw = size - margin * 2;
+            int ph = size - margin * 2;
+            int px = margin;
+            int py = margin;
+
+            if (showRank) {
+                // Draw colored shield background
+                Color baseColor = piece.getOwner().getColor();
+                GradientPaint gradient = new GradientPaint(
+                    px, py, lighten(baseColor, 20),
+                    px, py + ph, darken(baseColor, 20));
+                g2d.setPaint(gradient);
+
+                // Rounded rectangle shield shape
+                g2d.fillRoundRect(px, py, pw, ph, 6, 6);
+
+                // Gold border
+                g2d.setColor(GameColors.ORO_VIEJO);
+                g2d.setStroke(new BasicStroke(1.5f));
+                g2d.drawRoundRect(px, py, pw, ph, 6, 6);
+
+                // Rank badge/symbol in center
+                String badge = getCapturedBadge(piece.getRank());
+                g2d.setColor(GameColors.TEXT_PRIMARY);
+                g2d.setFont(GameFonts.uiSmall().deriveFont(Font.BOLD, size * 0.35f));
+                FontMetrics fm = g2d.getFontMetrics();
+                int textX = px + pw / 2 - fm.stringWidth(badge) / 2;
+                int textY = py + ph / 2 + fm.getAscent() / 2;
+                g2d.drawString(badge, textX, textY);
+            } else {
+                // Face-down: dark shield with cross seal
+                g2d.setColor(new Color(0x2A, 0x1A, 0x0E));
+                g2d.fillRoundRect(px, py, pw, ph, 6, 6);
+
+                g2d.setColor(GameColors.ORO_VIEJO.darker());
+                g2d.setStroke(new BasicStroke(1.2f));
+                g2d.drawRoundRect(px, py, pw, ph, 6, 6);
+
+                // Cross seal
+                int cx = px + pw / 2;
+                int cy = py + ph / 2;
+                int arm = size / 6;
+                g2d.setColor(new Color(0, 0, 0, 90));
+                g2d.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2d.drawLine(cx, cy - arm, cx, cy + arm);
+                g2d.drawLine(cx - arm, cy, cx + arm, cy);
+
+                // Question mark for unknown
+                g2d.setColor(new Color(0xFF, 0xD7, 0x00, 120));
+                g2d.setFont(GameFonts.uiSmall().deriveFont(Font.BOLD, size * 0.35f));
+                FontMetrics fm = g2d.getFontMetrics();
+                g2d.drawString("?", cx - fm.stringWidth("?") / 2, cy + fm.getAscent() / 2);
+            }
 
             g2d.dispose();
+        }
+
+        private Color lighten(Color c, int amount) {
+            return new Color(
+                Math.min(255, c.getRed() + amount),
+                Math.min(255, c.getGreen() + amount),
+                Math.min(255, c.getBlue() + amount));
+        }
+
+        private Color darken(Color c, int amount) {
+            return new Color(
+                Math.max(0, c.getRed() - amount),
+                Math.max(0, c.getGreen() - amount),
+                Math.max(0, c.getBlue() - amount));
+        }
+
+        private String getCapturedBadge(Rank rank) {
+            return switch (rank) {
+                case GENERAL_OF_ARMY -> "★★★★★";  // ★★★★★
+                case GENERAL -> "★★★★";                  // ★★★★
+                case LIEUTENANT_GENERAL -> "★★★";              // ★★★
+                case MAJOR_GENERAL -> "★★";                        // ★★
+                case BRIGADIER_GENERAL -> "★";                           // ★
+                case COLONEL -> "★★";                               // ★★
+                case LIEUTENANT_COLONEL -> "★";                          // ★
+                case MAJOR -> "✦";                                       // ✦
+                case CAPTAIN -> "▲▲";                               // ▲▲
+                case FIRST_LIEUTENANT -> "▲";                            // ▲
+                case SECOND_LIEUTENANT -> "▲";                           // ▲
+                case SERGEANT -> "▼▼";                              // ▼▼
+                case PRIVATE -> "▼";                                     // ▼
+                case FLAG -> "⚑";                                        // ⚑
+                case SPY -> "⚔";                                         // ⚔
+            };
         }
     }
 }

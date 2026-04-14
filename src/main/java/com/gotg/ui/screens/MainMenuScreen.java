@@ -183,7 +183,7 @@ public class MainMenuScreen extends JPanel {
 
             JPanel starsPanel = new JPanel();
             starsPanel.setOpaque(false);
-            JLabel starsLabel = new JLabel(getCrossesForDifficulty(diff), SwingConstants.CENTER);
+            JLabel starsLabel = new JLabel(getStarsForDifficulty(diff), SwingConstants.CENTER);
             starsLabel.setFont(new Font("SansSerif", Font.PLAIN, 20));
             starsLabel.setForeground(GameColors.ORO_VIEJO);
             starsPanel.add(starsLabel);
@@ -196,12 +196,12 @@ public class MainMenuScreen extends JPanel {
             add(nameLabel, BorderLayout.SOUTH);
         }
 
-        private String getCrossesForDifficulty(Difficulty diff) {
+        private String getStarsForDifficulty(Difficulty diff) {
             return switch (diff) {
-                case CADET -> "✠✞✞✞";
-                case COMMANDER -> "✠✠✞✞";
-                case GENERAL -> "✠✠✠✞";
-                case TRAITOR -> "✠✠✠✠";
+                case CADET -> "★☆☆☆";
+                case COMMANDER -> "★★☆☆";
+                case GENERAL -> "★★★☆";
+                case TRAITOR -> "★★★★";
             };
         }
 
