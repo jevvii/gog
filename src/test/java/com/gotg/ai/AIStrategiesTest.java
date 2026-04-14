@@ -49,12 +49,47 @@ class AIStrategiesTest {
     }
 
     @Test
+    void commanderSetupCreatesBreachCorridor() {
+        CommanderStrategy commander = new CommanderStrategy();
+        commander.setupBoard(board, Player.PLAYER_TWO);
+
+        assertEquals(Rank.GENERAL_OF_ARMY, board.getPieceAt(new Point(4, 2)).orElseThrow().getRank());
+        assertEquals(Rank.GENERAL, board.getPieceAt(new Point(4, 1)).orElseThrow().getRank());
+        assertEquals(Rank.SPY, board.getPieceAt(new Point(5, 2)).orElseThrow().getRank());
+    }
+
+    @Test
     void generalReturnsAMoveWhenMovesExist() {
         board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 4));
         GeneralStrategy general = new GeneralStrategy();
         Move move = general.selectMove(board, knowledge, Player.PLAYER_TWO);
         assertNotNull(move);
         assertEquals(Difficulty.GENERAL, general.getDifficulty());
+    }
+
+    @Test
+    void generalSetupCreatesGhostFortressPattern() {
+        GeneralStrategy general = new GeneralStrategy();
+        general.setupBoard(board, Player.PLAYER_TWO);
+
+        assertEquals(Rank.FLAG, board.getPieceAt(new Point(2, 1)).orElseThrow().getRank());
+        assertEquals(Rank.SERGEANT, board.getPieceAt(new Point(6, 2)).orElseThrow().getRank());
+        assertEquals(Rank.SPY, board.getPieceAt(new Point(6, 1)).orElseThrow().getRank());
+        assertEquals(Rank.GENERAL_OF_ARMY, board.getPieceAt(new Point(6, 0)).orElseThrow().getRank());
+    }
+
+    @Test
+    void generalPrioritizesRevealedSpyCapture() {
+        board.placePiece(new Piece(Rank.PRIVATE, Player.PLAYER_TWO), new Point(4, 4));
+        board.placePiece(new Piece(Rank.SPY, Player.PLAYER_ONE), new Point(4, 5));
+        board.placePiece(new Piece(Rank.GENERAL, Player.PLAYER_ONE), new Point(5, 4));
+        knowledge.updateFromChallenge(new Point(4, 5), Rank.SPY);
+
+        GeneralStrategy general = new GeneralStrategy();
+        Move move = general.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(new Point(4, 5), move.to());
+        assertEquals(MoveType.CHALLENGE, move.type());
     }
 
     @Test

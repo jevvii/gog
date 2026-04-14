@@ -72,6 +72,18 @@ public class GameController {
             positionHistory.clear(); // Capture resets repetition history
             transitionTo(GameState.CHALLENGE_RESOLUTION);
             ChallengeResult result = boardState.executeChallenge(attacker, target);
+            if (aiKnowledge != null && currentPlayer == Player.PLAYER_ONE) {
+                if (result == ChallengeResult.ATTACKER_WINS) {
+                    aiKnowledge.observeEnemyMove(from, to);
+                    aiKnowledge.updateFromChallenge(to, attacker.getRank());
+                } else if (result == ChallengeResult.DEFENDER_WINS) {
+                    aiKnowledge.removeEnemyAt(from);
+                    aiKnowledge.updateAfterCapture(attacker.getRank());
+                } else {
+                    aiKnowledge.removeEnemyAt(from);
+                    aiKnowledge.updateAfterCapture(attacker.getRank());
+                }
+            }
             notifyBoardChanged();
             // Notify listeners about challenge for animation
             for (GameStateListener l : listeners) {
@@ -110,6 +122,9 @@ public class GameController {
         } else {
             boardState.removePiece(from);
             boardState.placePiece(attacker, to);
+            if (aiKnowledge != null && currentPlayer == Player.PLAYER_ONE) {
+                aiKnowledge.observeEnemyMove(from, to);
+            }
             notifyBoardChanged();
             updatePositionHistory();
         }
@@ -220,6 +235,14 @@ public class GameController {
         if (target != null && target.getOwner() != Player.PLAYER_TWO) {
             positionHistory.clear(); // Capture resets repetition history
             ChallengeResult result = boardState.executeChallenge(attacker, target);
+            if (aiKnowledge != null) {
+                if (result == ChallengeResult.DEFENDER_WINS) {
+                    aiKnowledge.updateFromChallenge(aiMove.to(), target.getRank());
+                } else {
+                    aiKnowledge.removeEnemyAt(aiMove.to());
+                    aiKnowledge.updateAfterCapture(target.getRank());
+                }
+            }
             notifyBoardChanged();
             // Notify listeners about challenge for animation
             for (GameStateListener l : listeners) {

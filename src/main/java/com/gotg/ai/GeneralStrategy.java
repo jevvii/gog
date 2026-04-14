@@ -1,5 +1,8 @@
 package com.gotg.ai;
 
+import com.gotg.data.Constants;
+import com.gotg.data.FormationPreset;
+import com.gotg.data.FormationTemplates;
 import com.gotg.game.*;
 import com.gotg.pieces.*;
 import java.awt.Point;
@@ -14,14 +17,25 @@ import java.util.*;
  */
 public class GeneralStrategy extends CommanderStrategy {
     private final Random random = new Random();
+    private static final int SPY_HUNT_MULTIPLIER = 3;
+    private static final int COUNTER_STRIKE_BASE = 26;
+    private final int[] laneCaution = new int[BoardState.COLS];
+    private int lastKnownPieceCount = -1;
+    private int lastMovedLane = -1;
 
     @Override
     public Move selectMove(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
         List<Move> allMoves = CadetStrategy.enumerateAllMoves(board, aiPlayer);
         if (allMoves.isEmpty()) return null;
 
+        updateLaneLossMemory(board, aiPlayer);
         int aiPieces = countPieces(board, aiPlayer);
         int enemyPieces = countPieces(board, aiPlayer.opponent());
+        boolean fortressReady = calculateFortressIntegrity(board, aiPlayer);
+        boolean lethalStrike = canSwitchToLethalStrike(board, knowledge, aiPlayer);
+        Point overextendedOfficer = findMostOverextendedEnemyOfficer(board, aiPlayer);
+        boolean dampenTempo = shouldDampenTempo(board, aiPlayer);
+        boolean feignRetreatMode = overextendedOfficer != null && !lethalStrike;
 
         // Use minimax in endgame (few pieces remaining = clearer game tree)
         if (aiPieces <= 6 && enemyPieces <= 6) {
@@ -33,13 +47,23 @@ public class GeneralStrategy extends CommanderStrategy {
         Move flagCapture = tryCaptureRevealedFlag(board, knowledge, aiPlayer);
         if (flagCapture != null) return flagCapture;
 
-        // Priority 2: Calculate best attack using probabilities
-        Move bestAttack = findBestProbabilisticAttack(board, knowledge, aiPlayer);
-        if (bestAttack != null) return bestAttack;
+        // Priority 2: Blind the enemy by hunting spies.
+        Move spyCapture = tryCaptureRevealedSpy(board, knowledge, aiPlayer);
+        if (spyCapture != null) return spyCapture;
 
-        // Priority 3: March flag if winning
+        // Priority 3: Feigned retreat to lure deep officers into a pocket.
+        if (feignRetreatMode) {
+            Move retreat = findFeignedRetreatMove(board, aiPlayer);
+            if (retreat != null) return retreat;
+        }
+
+        // Priority 4: Calculate best attack using probabilities
+        Move bestAttack = findBestProbabilisticAttack(board, knowledge, aiPlayer);
+        if (bestAttack != null && (lethalStrike || fortressReady)) return bestAttack;
+
+        // Priority 5: March flag if winning
         int pieceAdvantage = aiPieces - enemyPieces;
-        if (pieceAdvantage >= 2) {
+        if (pieceAdvantage >= 2 && fortressReady) {
             Move flagMarch = tryMarchFlag(board, aiPlayer);
             if (flagMarch != null && random.nextDouble() < 0.5) return flagMarch;
         }
@@ -47,7 +71,10 @@ public class GeneralStrategy extends CommanderStrategy {
         // Score and select best move
         List<ScoredMove> scored = new ArrayList<>();
         for (Move move : allMoves) {
-            int score = scoreMoveGeneral(move, board, knowledge, aiPlayer);
+            int score = scoreMoveGeneral(
+                move, board, knowledge, aiPlayer, fortressReady, lethalStrike,
+                overextendedOfficer, dampenTempo, feignRetreatMode
+            );
             scored.add(new ScoredMove(move, score));
         }
 
@@ -57,12 +84,132 @@ public class GeneralStrategy extends CommanderStrategy {
             .map(ScoredMove::move)
             .toList();
 
-        return bestMoves.get(random.nextInt(bestMoves.size()));
+        Move chosen = bestMoves.get(random.nextInt(bestMoves.size()));
+        lastMovedLane = chosen.to().x;
+        return chosen;
     }
 
     @Override
     public Difficulty getDifficulty() {
         return Difficulty.GENERAL;
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        Arrays.fill(laneCaution, 0);
+        lastKnownPieceCount = -1;
+        lastMovedLane = -1;
+    }
+
+    @Override
+    public void setupBoard(BoardState board, Player aiPlayer) {
+        Rank[][] formation = FormationTemplates.randomizeFormation(
+            FormationTemplates.getFormation(FormationPreset.FORTRESS));
+        int shellX = 2;
+        placeRankAt(formation, Rank.FLAG, shellX, 1); // Slightly exposed "shell game" flag.
+        placeRankAt(formation, Rank.PRIVATE, shellX, 0);
+        placeRankAt(formation, Rank.SERGEANT, shellX - 1, 1);
+        placeRankAt(formation, Rank.PRIVATE, shellX + 1, 1);
+
+        int falseGapLane = 6; // Looks thin from the front.
+        placeRankAt(formation, Rank.SERGEANT, falseGapLane, 2);
+        placeRankAt(formation, Rank.SPY, falseGapLane, 1);
+        placeRankAt(formation, Rank.GENERAL_OF_ARMY, falseGapLane, 0);
+
+        for (int row = 0; row < Constants.SETUP_ROWS; row++) {
+            for (int col = 0; col < BoardState.COLS; col++) {
+                if (formation[row][col] != null) {
+                    board.placePiece(new Piece(formation[row][col], aiPlayer), new Point(col, row));
+                }
+            }
+        }
+    }
+
+    private boolean calculateFortressIntegrity(BoardState board, Player aiPlayer) {
+        Point flag = findOwnFlag(board, aiPlayer);
+        if (flag == null) return false;
+        int guards = 0;
+        for (Point adj : getAdjacent(flag)) {
+            Piece p = board.getPieceAt(adj).orElse(null);
+            if (p != null && p.getOwner() == aiPlayer && p.getRank() != Rank.FLAG) guards++;
+        }
+
+        int frontLine = 0;
+        for (int y = 3; y <= 4; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Piece p = board.getPieceAt(new Point(x, y)).orElse(null);
+                if (p != null && p.getOwner() == aiPlayer) frontLine++;
+            }
+        }
+        return guards >= 2 && frontLine >= 5;
+    }
+
+    private boolean canSwitchToLethalStrike(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
+        for (Point pos : knowledge.getKnownEnemyPositions()) {
+            if (knowledge.isRevealed(pos) && knowledge.getRevealedRank(pos) == Rank.FLAG) {
+                return true;
+            }
+        }
+        return isEnvoyPathLikelyClear(board, knowledge, aiPlayer);
+    }
+
+    private boolean isEnvoyPathLikelyClear(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
+        Point flag = findOwnFlag(board, aiPlayer);
+        if (flag == null) return false;
+        Player enemy = aiPlayer.opponent();
+        int direction = (aiPlayer == Player.PLAYER_ONE) ? -1 : 1;
+        int row = flag.y + direction;
+        double risk = 0.0;
+        int cells = 0;
+        while (row >= 0 && row < BoardState.ROWS) {
+            for (int laneX = Math.max(0, flag.x - 1); laneX <= Math.min(BoardState.COLS - 1, flag.x + 1); laneX++) {
+                Point p = new Point(laneX, row);
+                Piece piece = board.getPieceAt(p).orElse(null);
+                if (piece == null || piece.getOwner() != enemy) continue;
+
+                boolean centerLane = laneX == flag.x;
+                double spyWeight = centerLane ? 0.9 : 0.6;
+                if (knowledge.isRevealed(p)) {
+                    Rank revealed = knowledge.getRevealedRank(p);
+                    if (revealed == Rank.SPY) {
+                        risk += spyWeight;
+                    } else if (revealed.getValue() > Rank.SERGEANT.getValue()) {
+                        risk += 1.0;
+                    }
+                } else {
+                    double highProb = 0.0;
+                    double spyProb = 0.0;
+                    for (Map.Entry<Rank, Double> e : knowledge.getProbabilitiesForPosition(p).entrySet()) {
+                        if (e.getKey() == Rank.SPY) {
+                            spyProb += e.getValue();
+                        } else if (e.getKey().getValue() > Rank.SERGEANT.getValue()) {
+                            highProb += e.getValue();
+                        }
+                    }
+                    risk += highProb + (spyProb * spyWeight);
+                }
+                cells++;
+            }
+            row += direction;
+        }
+        if (cells == 0) return true;
+        return (risk / cells) <= 0.10;
+    }
+
+    private boolean isPastThirdRow(Point pos, Player aiPlayer) {
+        return aiPlayer == Player.PLAYER_TWO ? pos.y >= 3 : pos.y <= 4;
+    }
+
+    private void updateLaneLossMemory(BoardState board, Player aiPlayer) {
+        int current = countPieces(board, aiPlayer);
+        if (lastKnownPieceCount >= 0 && current < lastKnownPieceCount && lastMovedLane >= 0) {
+            laneCaution[lastMovedLane] = Math.min(12, laneCaution[lastMovedLane] + 3);
+        }
+        for (int i = 0; i < laneCaution.length; i++) {
+            laneCaution[i] = Math.max(0, laneCaution[i] - 1);
+        }
+        lastKnownPieceCount = current;
     }
 
     /**
@@ -71,6 +218,8 @@ public class GeneralStrategy extends CommanderStrategy {
     private Move findBestProbabilisticAttack(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
         Move bestMove = null;
         double bestExpectedValue = -100;
+        double bestWinProb = 0.0;
+        Rank bestAttackerRank = null;
 
         List<Move> allMoves = CadetStrategy.enumerateAllMoves(board, aiPlayer);
 
@@ -81,11 +230,13 @@ public class GeneralStrategy extends CommanderStrategy {
             Point targetPos = move.to();
 
             double expectedValue;
+            double winProb;
 
             if (knowledge.isRevealed(targetPos)) {
                 // Known enemy - calculate exact outcome
                 Rank enemyRank = knowledge.getRevealedRank(targetPos);
                 ChallengeResult result = RulesEngine.resolveChallenge(attacker.getRank(), enemyRank);
+                winProb = result == ChallengeResult.ATTACKER_WINS ? 1.0 : 0.0;
                 expectedValue = switch (result) {
                     case ATTACKER_WINS -> enemyRank.getValue() * 10.0;
                     case DEFENDER_WINS -> -attacker.getRank().getValue() * 10.0;
@@ -95,6 +246,7 @@ public class GeneralStrategy extends CommanderStrategy {
                 // Unknown enemy - calculate expected value from probabilities
                 Map<Rank, Double> probs = knowledge.getProbabilitiesForPosition(targetPos);
                 expectedValue = 0;
+                winProb = 0;
 
                 for (Map.Entry<Rank, Double> entry : probs.entrySet()) {
                     Rank possibleRank = entry.getKey();
@@ -107,6 +259,9 @@ public class GeneralStrategy extends CommanderStrategy {
                         case BOTH_ELIMINATED -> possibleRank.getValue() - attacker.getRank().getValue();
                     };
                     expectedValue += probability * outcomeValue;
+                    if (result == ChallengeResult.ATTACKER_WINS) {
+                        winProb += probability;
+                    }
                 }
 
                 // Risk penalty for attacking unknown with high-value piece
@@ -124,60 +279,293 @@ public class GeneralStrategy extends CommanderStrategy {
             if (expectedValue > bestExpectedValue) {
                 bestExpectedValue = expectedValue;
                 bestMove = move;
+                bestWinProb = winProb;
+                bestAttackerRank = attacker.getRank();
             }
         }
 
-        // Only attack if expected value is positive
+        // Wise veteran: officers only commit at high confidence.
+        if (bestMove != null && bestAttackerRank != null && bestAttackerRank.getValue() >= Rank.BRIGADIER_GENERAL.getValue()) {
+            if (bestWinProb < 0.75) return null;
+        }
         if (bestExpectedValue > 5) {
             return bestMove;
         }
         return null;
     }
 
-    int scoreMoveGeneral(Move move, BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
-        int score = scoreMove(move, board, knowledge, aiPlayer);
+    private Move tryCaptureRevealedSpy(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
+        Move best = null;
+        int bestAttackerValue = Integer.MAX_VALUE;
+        for (Point pos : knowledge.getKnownEnemyPositions()) {
+            if (!knowledge.isRevealed(pos) || knowledge.getRevealedRank(pos) != Rank.SPY) continue;
+            for (Point adj : getAdjacent(pos)) {
+                Piece ally = board.getPieceAt(adj).orElse(null);
+                if (ally == null || ally.getOwner() != aiPlayer) continue;
+                ChallengeResult result = RulesEngine.resolveChallenge(ally.getRank(), Rank.SPY);
+                if (result == ChallengeResult.ATTACKER_WINS && ally.getRank().getValue() < bestAttackerValue) {
+                    bestAttackerValue = ally.getRank().getValue();
+                    best = new Move(adj, pos, MoveType.CHALLENGE);
+                }
+            }
+        }
+        return best;
+    }
+
+    private Move findFeignedRetreatMove(BoardState board, Player aiPlayer) {
+        int direction = aiPlayer == Player.PLAYER_ONE ? -1 : 1;
+        Move best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (Move move : CadetStrategy.enumerateAllMoves(board, aiPlayer)) {
+            Piece p = board.getPieceAt(move.from()).orElse(null);
+            if (p == null || !isMidRank(p.getRank())) continue;
+            if ((move.to().y - move.from().y) * direction >= 0) continue; // retreat
+            int score = 0;
+            if (countAdjacentEnemyOfficers(board, move.from(), aiPlayer.opponent()) > 0) score += 30;
+            if (countAdjacentEnemyOfficers(board, move.to(), aiPlayer.opponent()) > 0) score += 18;
+            if (isBackRowShuffle(move, aiPlayer)) score += 8;
+            if (score > bestScore) {
+                bestScore = score;
+                best = move;
+            }
+        }
+        return best;
+    }
+
+    private Point findMostOverextendedEnemyOfficer(BoardState board, Player aiPlayer) {
+        Player enemy = aiPlayer.opponent();
+        Point best = null;
+        int bestScore = 0;
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Point pos = new Point(x, y);
+                Piece p = board.getPieceAt(pos).orElse(null);
+                if (p == null || p.getOwner() != enemy || p.getRank().getValue() < Rank.BRIGADIER_GENERAL.getValue()) {
+                    continue;
+                }
+                int depth = aiPlayer == Player.PLAYER_TWO ? pos.y : (BoardState.ROWS - 1 - pos.y);
+                int support = countAdjacentAllies(board, pos, enemy);
+                int overextension = depth * 3 - support * 4;
+                if (overextension > bestScore) {
+                    bestScore = overextension;
+                    best = pos;
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean shouldDampenTempo(BoardState board, Player aiPlayer) {
+        Player enemy = aiPlayer.opponent();
+        int deepEnemyPieces = 0;
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Piece p = board.getPieceAt(new Point(x, y)).orElse(null);
+                if (p == null || p.getOwner() != enemy) continue;
+                boolean inOurHalf = aiPlayer == Player.PLAYER_TWO ? y >= 4 : y <= 3;
+                if (inOurHalf) deepEnemyPieces++;
+            }
+        }
+        return deepEnemyPieces >= 4;
+    }
+
+    private int counterStrikeScore(BoardState board, Move move, Player aiPlayer, Point targetOfficer) {
+        int score = 0;
+        if (isAdjacent(move.to(), targetOfficer)) {
+            score += COUNTER_STRIKE_BASE;
+        }
+        Piece mover = board.getPieceAt(move.from()).orElse(null);
+        if (mover != null && move.type() == MoveType.CHALLENGE && move.to().equals(targetOfficer)) {
+            Piece enemy = board.getPieceAt(targetOfficer).orElse(null);
+            if (enemy != null && RulesEngine.resolveChallenge(mover.getRank(), enemy.getRank()) == ChallengeResult.ATTACKER_WINS) {
+                score += 50;
+            }
+        }
+        return score;
+    }
+
+    private boolean hasAdjacentUnknownEnemy(BoardState board, Point pos, AIKnowledgeModel knowledge, Player enemy) {
+        for (Point adj : getAdjacent(pos)) {
+            Piece p = board.getPieceAt(adj).orElse(null);
+            if (p != null && p.getOwner() == enemy && !knowledge.isRevealed(adj)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isFalseFlagMimicMove(Move move, Player aiPlayer) {
+        int direction = aiPlayer == Player.PLAYER_ONE ? -1 : 1;
+        boolean cautiousBackstep = (move.to().y - move.from().y) * direction < 0;
+        boolean slightLateral = move.to().y == move.from().y && Math.abs(move.to().x - move.from().x) == 1;
+        return cautiousBackstep || slightLateral;
+    }
+
+    private boolean isBackRowShuffle(Move move, Player aiPlayer) {
+        int backRow = aiPlayer == Player.PLAYER_TWO ? 0 : BoardState.ROWS - 1;
+        return move.from().y == backRow && move.to().y == backRow && move.from().x != move.to().x;
+    }
+
+    private boolean isMidRank(Rank rank) {
+        return rank.getValue() >= Rank.CAPTAIN.getValue() && rank.getValue() <= Rank.COLONEL.getValue();
+    }
+
+    private boolean isMidOfficer(Rank rank) {
+        return rank.getValue() >= Rank.MAJOR.getValue() && rank.getValue() <= Rank.MAJOR_GENERAL.getValue();
+    }
+
+    private int countAdjacentAllies(BoardState board, Point pos, Player owner) {
+        int count = 0;
+        for (Point adj : getAdjacent(pos)) {
+            Piece p = board.getPieceAt(adj).orElse(null);
+            if (p != null && p.getOwner() == owner) count++;
+        }
+        return count;
+    }
+
+    private int countAdjacentEnemyOfficers(BoardState board, Point pos, Player enemy) {
+        int count = 0;
+        for (Point adj : getAdjacent(pos)) {
+            Piece p = board.getPieceAt(adj).orElse(null);
+            if (p != null && p.getOwner() == enemy && p.getRank().getValue() >= Rank.BRIGADIER_GENERAL.getValue()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private boolean isLikelySpy(Point pos, AIKnowledgeModel knowledge) {
+        if (knowledge.isRevealed(pos)) {
+            return knowledge.getRevealedRank(pos) == Rank.SPY;
+        }
+        return knowledge.getProbabilitiesForPosition(pos).getOrDefault(Rank.SPY, 0.0) >= 0.18;
+    }
+
+    private boolean isLikelySpyNearbyAfterMove(BoardState board, Move move, AIKnowledgeModel knowledge, Player aiPlayer) {
+        Player enemy = aiPlayer.opponent();
+        for (Point adj : getAdjacent(move.to())) {
+            Piece p = board.getPieceAt(adj).orElse(null);
+            if (p != null && p.getOwner() == enemy && isLikelySpy(adj, knowledge)) {
+                int allies = countAdjacentAllies(board, adj, aiPlayer);
+                if (!move.from().equals(adj)) allies++; // include the moved piece in projected box.
+                if (allies >= 3) return true;
+            }
+        }
+        return false;
+    }
+
+    int scoreMoveGeneral(
+        Move move,
+        BoardState board,
+        AIKnowledgeModel knowledge,
+        Player aiPlayer,
+        boolean fortressReady,
+        boolean lethalStrike,
+        Point overextendedOfficer,
+        boolean dampenTempo,
+        boolean feignRetreatMode
+    ) {
+        int score = 0;
         Piece movingPiece = board.getPieceAt(move.from()).get();
         int direction = (aiPlayer == Player.PLAYER_ONE) ? -1 : 1;
+        Rank rank = movingPiece.getRank();
+        boolean forward = (move.to().y - move.from().y) * direction > 0;
+        boolean backward = (move.to().y - move.from().y) * direction < 0;
+        boolean lateral = move.to().y == move.from().y && move.to().x != move.from().x;
+
+        if (move.type() == MoveType.NORMAL && forward) {
+            score += 16;
+        }
+        if (move.to().x >= 3 && move.to().x <= 5) score += 5;
+        score -= laneCaution[Math.max(0, Math.min(BoardState.COLS - 1, move.to().x))] * 8;
 
         // Probability-based scoring for unknown enemies
-        if (move.type() == MoveType.CHALLENGE && !knowledge.isRevealed(move.to())) {
+        if (move.type() == MoveType.CHALLENGE) {
             Map<Rank, Double> probs = knowledge.getProbabilitiesForPosition(move.to());
 
             double winProb = 0;
             double loseProb = 0;
-            double avgEnemyValue = 0;
+            double expected = 0;
 
             for (Map.Entry<Rank, Double> entry : probs.entrySet()) {
                 ChallengeResult result = RulesEngine.resolveChallenge(movingPiece.getRank(), entry.getKey());
                 if (result == ChallengeResult.ATTACKER_WINS) {
                     winProb += entry.getValue();
-                    avgEnemyValue += entry.getValue() * entry.getKey().getValue();
                 } else if (result == ChallengeResult.DEFENDER_WINS) {
                     loseProb += entry.getValue();
                 }
+                expected += entry.getValue() * switch (result) {
+                    case ATTACKER_WINS -> entry.getKey().getValue() * 6.0;
+                    case BOTH_ELIMINATED -> entry.getKey().getValue() - movingPiece.getRank().getValue();
+                    case DEFENDER_WINS -> -movingPiece.getRank().getValue() * 4.0;
+                };
             }
 
-            // Good risk: high win probability or high expected enemy value
-            if (winProb > 0.6) score += 25;
-            else if (winProb > 0.4) score += 10;
-            else if (loseProb > 0.5) score -= 20;
+            if (winProb > 0.75) score += 35;
+            else if (winProb > 0.55) score += 16;
+            else if (loseProb > 0.5) score -= 28;
+            score += (int) Math.round(expected);
+
+            if (rank.getValue() >= Rank.BRIGADIER_GENERAL.getValue() && winProb < 0.75 && !lethalStrike) {
+                score -= 45;
+            }
         }
 
-        // Endgame flag march consideration
-        int aiPieces = countPieces(board, aiPlayer);
-        int enemyPieces = countPieces(board, aiPlayer.opponent());
-        if (aiPieces <= 4 && enemyPieces <= 4 && movingPiece.getRank() == Rank.FLAG) {
-            // In endgame, flag march becomes viable
-            if ((move.to().y - move.from().y) * direction > 0) {
-                score += 40;
-            }
+        // Spy hunt priority and local box-in pressure.
+        if (move.type() == MoveType.CHALLENGE && isLikelySpy(move.to(), knowledge)) {
+            score += 120 * SPY_HUNT_MULTIPLIER;
+        } else if (isLikelySpyNearbyAfterMove(board, move, knowledge, aiPlayer)) {
+            score += 28 * SPY_HUNT_MULTIPLIER;
         }
 
-        // Protect our revealed high-value pieces
-        if (knowledge.isRevealed(move.from())) {
-            if (movingPiece.getRank().getValue() >= 10) {
-                score -= 20; // Revealed General+ should stay safe
-            }
+        // Aikido: lure overextended officers deeper into kill zones.
+        if (feignRetreatMode && isMidRank(rank) && backward) {
+            score += 55;
+        }
+        if (overextendedOfficer != null) {
+            score += counterStrikeScore(board, move, aiPlayer, overextendedOfficer);
+        }
+
+        // Private's dare - invite captures to reveal identity and set the trap.
+        if (rank == Rank.PRIVATE && move.type() == MoveType.NORMAL
+            && hasAdjacentUnknownEnemy(board, move.to(), knowledge, aiPlayer.opponent())) {
+            score += 34;
+        }
+
+        // "False flag" gaslight: occasionally move sergeant like a cautious flag.
+        if (rank == Rank.SERGEANT && isFalseFlagMimicMove(move, aiPlayer)) {
+            score += 20;
+        }
+
+        // Rank masking: revealed high officers disengage while hidden mids rotate in.
+        if (rank.getValue() >= Rank.BRIGADIER_GENERAL.getValue() && movingPiece.isRevealed()) {
+            if (backward || lateral) score += 24;
+            if (forward && !lethalStrike) score -= 22;
+        }
+        if (isMidOfficer(rank) && !movingPiece.isRevealed() && forward) {
+            score += 16;
+        }
+
+        // Momentum dampening against aggressive pushes.
+        if (dampenTempo && (lateral || isBackRowShuffle(move, aiPlayer))) {
+            score += 24;
+        }
+
+        // Fortress gate: don't overextend officers before fortress is established.
+        if (!fortressReady && !lethalStrike && rank.getValue() >= Rank.BRIGADIER_GENERAL.getValue()
+            && isPastThirdRow(move.to(), aiPlayer)) {
+            score -= 90;
+        }
+
+        // Probabilistic probes with fundamentals.
+        if ((rank == Rank.PRIVATE || rank == Rank.SERGEANT) && move.type() == MoveType.NORMAL
+            && forward) {
+            score += 18;
+            if (!knowledge.isRevealed(move.to())) score += 8;
+        }
+
+        if (rank == Rank.FLAG && !fortressReady && forward) {
+            score -= 40;
         }
 
         return score;
@@ -304,6 +692,37 @@ public class GeneralStrategy extends CommanderStrategy {
             }
         }
         return null;
+    }
+
+    private List<Point> getAdjacent(Point pos) {
+        List<Point> adjacent = new ArrayList<>();
+        int[][] deltas = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+        for (int[] d : deltas) {
+            Point p = new Point(pos.x + d[0], pos.y + d[1]);
+            if (p.x >= 0 && p.x < BoardState.COLS && p.y >= 0 && p.y < BoardState.ROWS) {
+                adjacent.add(p);
+            }
+        }
+        return adjacent;
+    }
+
+    private void placeRankAt(Rank[][] formation, Rank rank, int col, int row) {
+        int srcR = -1;
+        int srcC = -1;
+        for (int r = 0; r < formation.length; r++) {
+            for (int c = 0; c < formation[r].length; c++) {
+                if (formation[r][c] == rank) {
+                    srcR = r;
+                    srcC = c;
+                    break;
+                }
+            }
+            if (srcR != -1) break;
+        }
+        if (srcR == -1) return;
+        Rank tmp = formation[row][col];
+        formation[row][col] = rank;
+        formation[srcR][srcC] = tmp;
     }
 
     private boolean isAdjacent(Point a, Point b) {

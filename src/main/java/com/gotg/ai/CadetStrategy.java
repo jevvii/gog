@@ -1,8 +1,6 @@
 package com.gotg.ai;
 
-import com.gotg.game.BoardState;
-import com.gotg.game.Move;
-import com.gotg.game.MoveType;
+import com.gotg.game.*;
 import com.gotg.pieces.Piece;
 import com.gotg.pieces.Player;
 import com.gotg.pieces.Rank;
@@ -12,10 +10,8 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Cadet AI: Beginner level with basic rules but makes mistakes.
- * - Never moves flag forward (basic self-preservation)
- * - Avoids obviously bad attacks (won't attack if likely to lose badly)
- * - Advances pieces but makes random choices otherwise
+ * Cadet AI: fundamentalist balanced play (predictable, no specialization).
+ * Uses linear 50/50 offense-defense heuristics and average assumptions for unknowns.
  */
 public class CadetStrategy implements AIStrategy {
     private final Random random = new Random();
@@ -25,62 +21,78 @@ public class CadetStrategy implements AIStrategy {
         List<Move> allMoves = enumerateAllMoves(board, aiPlayer);
         if (allMoves.isEmpty()) return null;
 
-        // Filter out flag advancement moves (flag should stay back)
-        List<Move> safeMoves = new ArrayList<>();
-        int direction = (aiPlayer == Player.PLAYER_ONE) ? -1 : 1;
-
+        int bestScore = Integer.MIN_VALUE;
+        List<Move> bestMoves = new ArrayList<>();
         for (Move move : allMoves) {
-            Piece piece = board.getPieceAt(move.from()).get();
-
-            // Flag should never advance
-            if (piece.getRank() == Rank.FLAG) {
-                if ((move.to().y - move.from().y) * direction > 0) {
-                    continue; // Skip flag advancement
-                }
-            }
-
-            // Avoid attacks with flag or spy against officers (unless we know we win)
-            if (move.type() == MoveType.CHALLENGE) {
-                if (piece.getRank() == Rank.FLAG) continue;
-                // Spy shouldn't randomly attack - too risky for beginner
-                if (piece.getRank() == Rank.SPY && random.nextDouble() < 0.7) continue;
-            }
-
-            safeMoves.add(move);
-        }
-
-        if (safeMoves.isEmpty()) {
-            // If no safe moves, just advance any piece
-            List<Move> advanceMoves = new ArrayList<>();
-            for (Move move : allMoves) {
-                if ((move.to().y - move.from().y) * direction > 0) {
-                    advanceMoves.add(move);
-                }
-            }
-            if (!advanceMoves.isEmpty()) {
-                return advanceMoves.get(random.nextInt(advanceMoves.size()));
-            }
-            return allMoves.get(random.nextInt(allMoves.size()));
-        }
-
-        // Prefer advancing moves
-        List<Move> advanceMoves = new ArrayList<>();
-        for (Move move : safeMoves) {
-            if ((move.to().y - move.from().y) * direction > 0) {
-                advanceMoves.add(move);
+            int score = scoreCadetMove(move, board, knowledge, aiPlayer);
+            if (score > bestScore) {
+                bestScore = score;
+                bestMoves.clear();
+                bestMoves.add(move);
+            } else if (score == bestScore) {
+                bestMoves.add(move);
             }
         }
-
-        if (!advanceMoves.isEmpty() && random.nextDouble() < 0.6) {
-            return advanceMoves.get(random.nextInt(advanceMoves.size()));
-        }
-
-        return safeMoves.get(random.nextInt(safeMoves.size()));
+        return bestMoves.get(random.nextInt(bestMoves.size()));
     }
 
     @Override
     public Difficulty getDifficulty() {
         return Difficulty.CADET;
+    }
+
+    private int scoreCadetMove(Move move, BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
+        Piece piece = board.getPieceAt(move.from()).orElse(null);
+        if (piece == null) return Integer.MIN_VALUE;
+        Rank ourRank = piece.getRank();
+        int direction = (aiPlayer == Player.PLAYER_ONE) ? -1 : 1;
+
+        int offense = 0;
+        int defense = 0;
+
+        if (move.type() == MoveType.NORMAL && (move.to().y - move.from().y) * direction > 0) {
+            offense += 18; // linear advance heuristic
+        }
+        if (move.to().x >= 3 && move.to().x <= 5) {
+            offense += 5;
+        }
+
+        if (move.type() == MoveType.CHALLENGE) {
+            Rank assumed = knowledge.getProbableRank(move.to());
+            if (assumed == null) assumed = Rank.CAPTAIN; // average assumption
+            ChallengeResult result = RulesEngine.resolveChallenge(ourRank, assumed);
+            if (result == ChallengeResult.ATTACKER_WINS) offense += 22 + assumed.getValue() * 2;
+            else if (result == ChallengeResult.BOTH_ELIMINATED) offense += 4;
+            else offense -= 16;
+        }
+
+        Point ownFlag = findOwnFlag(board, aiPlayer);
+        if (ownFlag != null) {
+            if (isAdjacent(move.to(), ownFlag)) defense += 12;
+            if (isAdjacent(move.from(), ownFlag) && !isAdjacent(move.to(), ownFlag) && ourRank != Rank.FLAG) defense -= 8;
+        }
+        if (ourRank == Rank.FLAG && (move.to().y - move.from().y) * direction > 0) {
+            defense -= 35;
+        }
+
+        return (offense / 2) + (defense / 2);
+    }
+
+    private Point findOwnFlag(BoardState board, Player player) {
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Point pos = new Point(x, y);
+                Piece p = board.getPieceAt(pos).orElse(null);
+                if (p != null && p.getOwner() == player && p.getRank() == Rank.FLAG) {
+                    return pos;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isAdjacent(Point a, Point b) {
+        return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) == 1;
     }
 
     static List<Move> enumerateAllMoves(BoardState board, Player aiPlayer) {
