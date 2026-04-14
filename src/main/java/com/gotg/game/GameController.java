@@ -179,17 +179,8 @@ public class GameController {
     }
 
     public void placeAIPieces() {
-        FormationPreset preset = FormationPreset.values()[
-            (int)(Math.random() * FormationPreset.values().length)];
-        Rank[][] formation = FormationTemplates.randomizeFormation(
-            FormationTemplates.getFormation(preset));
-        for (int row = 0; row < Constants.SETUP_ROWS; row++) {
-            for (int col = 0; col < BoardState.COLS; col++) {
-                if (formation[row][col] != null) {
-                    Piece piece = new Piece(formation[row][col], Player.PLAYER_TWO);
-                    boardState.placePiece(piece, new Point(col, row));
-                }
-            }
+        if (aiStrategy != null) {
+            aiStrategy.setupBoard(boardState, Player.PLAYER_TWO);
         }
     }
 

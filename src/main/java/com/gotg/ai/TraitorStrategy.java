@@ -1,5 +1,6 @@
 package com.gotg.ai;
 
+import com.gotg.data.Constants;
 import com.gotg.game.*;
 import com.gotg.pieces.*;
 import java.awt.Point;
@@ -136,6 +137,112 @@ public class TraitorStrategy implements AIStrategy {
         previousActionShapingReward = 0.0;
     }
 
+    @Override
+    public void setupBoard(BoardState board, Player aiPlayer) {
+        Player enemy = aiPlayer.opponent();
+        Point enemyFlag = null;
+        Point enemySpy = null;
+        Point enemyGoA = null;
+
+        // Intel Scan: Scan player territory (Rows 5-7)
+        for (int y = BoardState.ROWS - Constants.SETUP_ROWS; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Point p = new Point(x, y);
+                Optional<Piece> opt = board.getPieceAt(p);
+                if (opt.isPresent() && opt.get().getOwner() == enemy) {
+                    Rank r = opt.get().getRank();
+                    if (r == Rank.FLAG) enemyFlag = p;
+                    if (r == Rank.SPY && enemySpy == null) enemySpy = p;
+                    if (r == Rank.GENERAL_OF_ARMY) enemyGoA = p;
+                }
+            }
+        }
+
+        Rank[][] myFormation = new Rank[Constants.SETUP_ROWS][BoardState.COLS];
+        List<Rank> inventory = new ArrayList<>();
+        for (Rank r : Rank.values()) {
+            for (int i = 0; i < r.getCount(); i++) {
+                inventory.add(r);
+            }
+        }
+
+        // 1. Counter-Spy: Place Privates directly opposite player Spy
+        if (enemySpy != null) {
+            placePieceInFormation(myFormation, inventory, Rank.PRIVATE, enemySpy.x, 2);
+            placePieceInFormation(myFormation, inventory, Rank.PRIVATE, enemySpy.x, 1);
+        }
+
+        // 2. The Assassin: Place Spy opposite player's highest officer
+        Point highOfficer = enemyGoA != null ? enemyGoA : findHighOfficer(board, enemy);
+        if (highOfficer != null) {
+            placePieceInFormation(myFormation, inventory, Rank.SPY, highOfficer.x, 2);
+        }
+
+        // 3. The Spearhead: Mass breach pieces opposite player Flag
+        if (enemyFlag != null) {
+            placePieceInFormation(myFormation, inventory, Rank.GENERAL_OF_ARMY, enemyFlag.x, 2);
+            placePieceInFormation(myFormation, inventory, Rank.GENERAL, enemyFlag.x, 1);
+            placePieceInFormation(myFormation, inventory, Rank.LIEUTENANT_GENERAL, (enemyFlag.x + 1) % BoardState.COLS, 2);
+        }
+
+        // 4. Impenetrable Flag: Far from player Spy/Officers
+        int flagX = (enemySpy != null && enemySpy.x < 4) ? 8 : 0;
+        placePieceInFormation(myFormation, inventory, Rank.FLAG, flagX, 0);
+        // Escort for Flag
+        placePieceInFormation(myFormation, inventory, Rank.PRIVATE, flagX, 1);
+        placePieceInFormation(myFormation, inventory, Rank.PRIVATE, flagX == 0 ? 1 : 7, 0);
+
+        // 5. General Utility & Defense
+        placePieceInFormation(myFormation, inventory, Rank.SPY, (flagX == 0 ? 8 : 0), 2); // Secondary spy
+
+        // 6. Fill remaining randomly
+        Collections.shuffle(inventory);
+        for (int r = 0; r < Constants.SETUP_ROWS; r++) {
+            for (int c = 0; c < BoardState.COLS; c++) {
+                if (myFormation[r][c] == null && !inventory.isEmpty()) {
+                    myFormation[r][c] = inventory.remove(0);
+                }
+            }
+        }
+
+        // Finalize: Place pieces on board
+        for (int r = 0; r < Constants.SETUP_ROWS; r++) {
+            for (int c = 0; c < BoardState.COLS; c++) {
+                if (myFormation[r][c] != null) {
+                    board.placePiece(new Piece(myFormation[r][c], aiPlayer), new Point(c, r));
+                }
+            }
+        }
+    }
+
+    private void placePieceInFormation(Rank[][] f, List<Rank> inv, Rank r, int x, int y) {
+        if (inv.remove(r)) {
+            if (f[y][x] == null) {
+                f[y][x] = r;
+            } else {
+                // find nearby
+                for (int dy = 0; dy < Constants.SETUP_ROWS; dy++) {
+                    for (int dx = 0; dx < BoardState.COLS; dx++) {
+                        int ny = (y + dy) % Constants.SETUP_ROWS;
+                        int nx = (x + dx) % BoardState.COLS;
+                        if (f[ny][nx] == null) {
+                            f[ny][nx] = r;
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private Point findHighOfficer(BoardState board, Player owner) {
+        for (Rank r : new Rank[]{Rank.GENERAL, Rank.LIEUTENANT_GENERAL, Rank.MAJOR_GENERAL}) {
+            Point p = findPiece(board, owner, r);
+            if (p != null) return p;
+        }
+        return null;
+    }
+
     private int scoreMove(
         Move move,
         BoardState board,
@@ -238,13 +345,6 @@ public class TraitorStrategy implements AIStrategy {
         boolean spyAlert = spyPath >= 0 && spyPath <= 4;
         if (!spyAlert) return 0;
 
-        if (move.type() == MoveType.CHALLENGE
-            && targetRank == Rank.SPY
-            && movingRank == Rank.PRIVATE
-            && duelResult == ChallengeResult.ATTACKER_WINS) {
-            return 90_000;
-        }
-
         int beforeFlagPrivates = countAdjacentRank(board, ourFlag, aiPlayer, Rank.PRIVATE);
         int afterFlagPrivates = countAdjacentRank(afterBoard, ourFlag, aiPlayer, Rank.PRIVATE);
 
@@ -295,6 +395,12 @@ public class TraitorStrategy implements AIStrategy {
         if (duelResult == ChallengeResult.ATTACKER_WINS) {
             int targetVal = effectiveRankValue(targetRank);
             int score = targetVal * 100;
+            
+            // Universal Spy assassination bonus - Traitor doesn't let your spies live
+            if (targetRank == Rank.SPY) {
+                score += 85_000;
+            }
+            
             score += scoreEfficientBreacher(board, move, aiPlayer, movingRank, targetRank);
             return score;
         }
@@ -1185,7 +1291,9 @@ public class TraitorStrategy implements AIStrategy {
         }
 
         if (enemyFlag != null) {
-            return new PieceObjective(ObjectiveType.ASSAULT_FLAG, enemyFlag, 8);
+            int distToFlag = shortestPathDistance(board, from, enemyFlag, aiPlayer, rank, enemy);
+            int urgency = (distToFlag >= 0 && distToFlag <= 4) ? 15 : 8;
+            return new PieceObjective(ObjectiveType.ASSAULT_FLAG, enemyFlag, urgency);
         }
         return null;
     }
