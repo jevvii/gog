@@ -4,7 +4,6 @@ com/gotg/ai/CommanderStrategy.class
 com/gotg/ui/components/ToggleSwitch.class
 com/gotg/ai/CommanderStrategy$ScoredMove.class
 com/gotg/ui/animation/AnimationEngine.class
-com/gotg/ui/components/SidePanel.class
 com/gotg/ui/screens/SettingsScreen.class
 com/gotg/ai/GeneralStrategy$1.class
 com/gotg/ui/animation/AnimationEngine$Animation.class
@@ -30,7 +29,6 @@ com/gotg/ui/components/ChallengeOverlay.class
 com/gotg/ui/theme/GameFonts.class
 com/gotg/pieces/Piece.class
 com/gotg/data/Constants.class
-com/gotg/main/App.class
 com/gotg/ui/setup/PieceInventory.class
 com/gotg/ui/screens/SetupScreen$PieceTrayPanel$1.class
 com/gotg/main/App$2.class
@@ -38,11 +36,11 @@ com/gotg/events/AnimationListener$AnimationType.class
 com/gotg/ui/screens/SetupScreen$PieceCard.class
 com/gotg/audio/AudioManager.class
 com/gotg/ai/Difficulty.class
+com/gotg/ui/components/SidePanel$2.class
 com/gotg/ui/screens/VictoryScreen.class
 com/gotg/ui/components/ModernButton$1.class
 com/gotg/ui/screens/GameScreen$1.class
 com/gotg/ai/CadetStrategy.class
-com/gotg/ui/screens/GameScreen.class
 com/gotg/ui/components/PlaybookOverlay$2.class
 com/gotg/ui/components/BoardPanel.class
 com/gotg/ai/AIStrategy.class
@@ -74,7 +72,6 @@ com/gotg/ui/screens/SettingsScreen$SettingCardPanel.class
 com/gotg/ui/screens/TutorialScreen.class
 com/gotg/ui/screens/SetupScreen$1.class
 com/gotg/pieces/Player.class
-com/gotg/ui/components/SidePanel$CapturedPieceIcon.class
 com/gotg/ai/GeneralStrategy.class
 com/gotg/ui/components/VolumeSlider$2.class
 com/gotg/ui/screens/SetupScreen$BoardSetupPanel$1.class

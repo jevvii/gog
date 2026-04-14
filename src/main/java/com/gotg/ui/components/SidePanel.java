@@ -5,6 +5,7 @@ import com.gotg.data.GameSettings;
 import com.gotg.events.GameStateListener;
 import com.gotg.game.*;
 import com.gotg.pieces.Piece;
+import com.gotg.pieces.Rank;
 import com.gotg.pieces.Player;
 import com.gotg.ui.theme.GameColors;
 import com.gotg.ui.theme.GameFonts;
@@ -121,21 +122,21 @@ public class SidePanel extends JPanel implements GameStateListener {
         boolean revealOpponent = GameSettings.getInstance().isRevealOpponentRank();
 
         // Update player 1 captures (enemy pieces captured by player 1)
-        // These are always revealed since the player saw them in battle
+        // Only reveal rank if setting is enabled; otherwise show face-down with "?"
         playerCapturesPanel.removeAll();
         List<Piece> p1Captures = boardState.getCapturedPieces(Player.PLAYER_ONE);
         for (Piece piece : p1Captures) {
-            playerCapturesPanel.add(new CapturedPieceIcon(piece, 36, true));
+            playerCapturesPanel.add(new CapturedPieceIcon(piece, 36, revealOpponent));
         }
         playerCapturesPanel.revalidate();
         playerCapturesPanel.repaint();
 
-        // Update AI captures (player pieces captured by AI)
-        // Only reveal rank if setting is enabled; otherwise show face-down
+        // Update AI captures (player's own pieces captured by AI)
+        // Always visible since the player knows their own pieces
         aiCapturesPanel.removeAll();
         List<Piece> aiCaptures = boardState.getCapturedPieces(Player.PLAYER_TWO);
         for (Piece piece : aiCaptures) {
-            aiCapturesPanel.add(new CapturedPieceIcon(piece, 36, revealOpponent));
+            aiCapturesPanel.add(new CapturedPieceIcon(piece, 36, true));
         }
         aiCapturesPanel.revalidate();
         aiCapturesPanel.repaint();
