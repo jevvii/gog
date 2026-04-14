@@ -264,6 +264,10 @@ public class SetupScreen extends JPanel {
         void setSelectedRank(Rank rank) { selectedRank = rank; }
 
         void applyFormation(Rank[][] formation) {
+            // Clear any active drag/selection to prevent stale piece placement
+            endDrag();
+            pieceTrayPanel.clearSelection();
+
             // Reset inventory
             inventory = new PieceInventory();
             for (Rank rank : Rank.values()) {
