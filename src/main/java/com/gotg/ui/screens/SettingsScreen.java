@@ -64,6 +64,19 @@ public class SettingsScreen extends JPanel {
         ));
         cardsContainer.add(Box.createVerticalStrut(12));
 
+        // Ambient Music card
+        cardsContainer.add(createSettingCard(
+            "♫  Ambient Music",
+            "Play looping background music during gameplay",
+            () -> {
+                ToggleSwitch toggle = new ToggleSwitch();
+                toggle.setSelected(AudioManager.getInstance().isAmbientEnabled());
+                toggle.addChangeListener(() -> AudioManager.getInstance().setAmbientEnabled(toggle.isSelected()));
+                return toggle;
+            }
+        ));
+        cardsContainer.add(Box.createVerticalStrut(12));
+
         // Volume card (wider, with percentage label)
         cardsContainer.add(createVolumeCard());
 

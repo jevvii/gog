@@ -2,6 +2,7 @@ package com.gotg.main;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.gotg.audio.AudioManager;
+import com.gotg.audio.SoundEffect;
 import com.gotg.data.Constants;
 import com.gotg.events.GameStateListener;
 import com.gotg.game.ChallengeResult;
@@ -162,6 +163,14 @@ public class App {
         cardLayout.show(cardPanel, name);
         frame.revalidate();
         frame.repaint();
+
+        // Manage ambient music based on screen
+        AudioManager audio = AudioManager.getInstance();
+        if (name.equals("game")) {
+            audio.startAmbient();
+        } else {
+            audio.stopAmbient();
+        }
     }
 
     private static void resetGameStats() {

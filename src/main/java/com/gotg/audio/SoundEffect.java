@@ -9,6 +9,7 @@ public enum SoundEffect {
     PIECE_CAPTURE("piece_capture.wav"),
     CHALLENGE_WIN("challenge_win.wav"),
     CHALLENGE_LOSE("challenge_lose.wav"),
+    CHALLENGE_DRAW("challenge_draw.wav"),
     VICTORY("victory_fanfare.wav"),
     DEFEAT("defeat_sad.wav"),
     BUTTON_CLICK("button_click.wav"),

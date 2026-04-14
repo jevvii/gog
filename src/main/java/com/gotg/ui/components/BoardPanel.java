@@ -1,5 +1,7 @@
 package com.gotg.ui.components;
 
+import com.gotg.audio.AudioManager;
+import com.gotg.audio.SoundEffect;
 import com.gotg.data.Constants;
 import com.gotg.events.GameStateListener;
 import com.gotg.game.*;
@@ -49,6 +51,21 @@ public class BoardPanel extends JPanel implements GameStateListener {
                     controller.playerMovePiece(selectedPiece, cell);
                     selectedPiece = null;
                     legalMoves.clear();
+                } else if (selectedPiece != null && !legalMoves.contains(cell)) {
+                    // Clicked on an invalid destination — play illegal move sound
+                    AudioManager.getInstance().play(SoundEffect.ILLEGAL_MOVE);
+                    // Check if clicking on another friendly piece to reselect
+                    var pieceOpt = controller.getBoardState().getPieceAt(cell);
+                    if (pieceOpt.isPresent() && pieceOpt.get().getOwner() == Player.PLAYER_ONE) {
+                        controller.playerSelectPiece(cell);
+                        if (controller.getSelectedPosition() != null) {
+                            selectedPiece = controller.getSelectedPosition();
+                            legalMoves = new HashSet<>(controller.getBoardState().getLegalMoves(cell));
+                        }
+                    } else {
+                        selectedPiece = null;
+                        legalMoves.clear();
+                    }
                 } else {
                     controller.playerSelectPiece(cell);
                     if (controller.getSelectedPosition() != null) {

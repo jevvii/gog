@@ -1,5 +1,7 @@
 package com.gotg.ui.screens;
 
+import com.gotg.audio.AudioManager;
+import com.gotg.audio.SoundEffect;
 import com.gotg.data.Constants;
 import com.gotg.data.GameSettings;
 import com.gotg.events.GameStateListener;
@@ -215,10 +217,21 @@ public class GameScreen extends JPanel implements GameStateListener {
 
     @Override public void onBoardChanged() { repaint(); }
     @Override public void onPieceRevealed(java.awt.Point pos, Piece piece) { repaint(); }
-    @Override public void onTurnChanged(Player player) { repaint(); }
+    @Override public void onTurnChanged(Player player) {
+        if (player == Player.PLAYER_ONE) {
+            AudioManager.getInstance().play(SoundEffect.TURN_NOTIFY);
+        }
+        repaint();
+    }
 
     @Override
     public void onGameOver(WinCondition condition, Player winner) {
+        if (winner == Player.PLAYER_ONE) {
+            AudioManager.getInstance().play(SoundEffect.VICTORY);
+        } else {
+            AudioManager.getInstance().play(SoundEffect.DEFEAT);
+        }
+        AudioManager.getInstance().stopAmbient();
         Timer timer = new Timer(1000, e -> onGameOver.run());
         timer.setRepeats(false);
         timer.start();
@@ -226,6 +239,7 @@ public class GameScreen extends JPanel implements GameStateListener {
 
     @Override
     public void onMoveMade(java.awt.Point from, java.awt.Point to) {
+        AudioManager.getInstance().play(SoundEffect.PIECE_MOVE);
         sidePanel.addMoveLogEntry(formatMove(from, to));
     }
 
@@ -261,6 +275,28 @@ public class GameScreen extends JPanel implements GameStateListener {
 
     @Override
     public void onChallengeStarted(Point position, Piece attacker, Piece defender, ChallengeResult result) {
+        // Play capture sound for the physical piece removal
+        AudioManager.getInstance().play(SoundEffect.PIECE_CAPTURE);
+
+        // Play perspective-based challenge reveal sound
+        if (result == ChallengeResult.BOTH_ELIMINATED) {
+            AudioManager.getInstance().play(SoundEffect.CHALLENGE_DRAW);
+        } else if (attacker.getOwner() == Player.PLAYER_ONE) {
+            // Player is attacking
+            if (result == ChallengeResult.ATTACKER_WINS) {
+                AudioManager.getInstance().play(SoundEffect.CHALLENGE_WIN);
+            } else {
+                AudioManager.getInstance().play(SoundEffect.CHALLENGE_LOSE);
+            }
+        } else {
+            // Player is defending
+            if (result == ChallengeResult.DEFENDER_WINS) {
+                AudioManager.getInstance().play(SoundEffect.CHALLENGE_WIN);
+            } else {
+                AudioManager.getInstance().play(SoundEffect.CHALLENGE_LOSE);
+            }
+        }
+
         showChallengeAnimation(position, attacker, defender, result);
     }
 }
