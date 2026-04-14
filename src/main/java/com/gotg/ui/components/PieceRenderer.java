@@ -41,7 +41,7 @@ public class PieceRenderer {
         // Draw rank content - pass style flag to determine icons
         Rank rank = piece.getRank();
         if (rank == Rank.FLAG) {
-            drawBanderaIcon(g2d, px + pw / 2, py + ph / 2, Math.min(pw, ph) / 2);
+            drawFlagIcon(g2d, px + pw / 2, py + ph / 2, Math.min(pw, ph) / 2, usePhilippineStyle);
         } else if (rank == Rank.SPY) {
             drawDaggerIcon(g2d, px + pw / 2, py + ph / 2, Math.min(pw, ph) / 2);
         } else {
@@ -581,4 +581,96 @@ public class PieceRenderer {
             Math.max(0, c.getBlue() - amount)
         );
     }
+
+    private void drawFlagIcon(Graphics2D g2d, int cx, int cy, int size, boolean isPhilippineStyle) {
+        if (isPhilippineStyle) {
+            drawPhilippineFlagIcon(g2d, cx, cy, size);
+        } else {
+            drawBanderaIcon(g2d, cx, cy, size);
+        }
+    }
+
+    // -- Philippine flag icon --
+
+    private void drawPhilippineFlagIcon(Graphics2D g2d, int cx, int cy, int size) {
+        // Pole (dark mahogany)
+        g2d.setColor(new Color(0x4A, 0x2A, 0x0A));
+        g2d.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2d.drawLine(cx - size / 3, cy + size / 2, cx - size / 3, cy - size / 3);
+
+        // Blue stripe (top half)
+        int flagX = cx - size / 3 + 2;
+        int flagW = size * 2 / 3 - 2;
+        int flagH = size / 2;
+        int flagY = cy - size / 3;
+        g2d.setColor(new Color(0x00, 0x38, 0x96));
+        g2d.fillRect(flagX, flagY, flagW, flagH / 2);
+
+        // Red stripe (bottom half)
+        g2d.setColor(new Color(0xCE, 0x11, 0x20));
+        g2d.fillRect(flagX, flagY + flagH / 2, flagW, flagH / 2);
+
+        // White triangle on hoist side
+        int triX = flagX;
+        int triMidY = flagY + flagH / 2;
+        int triEndX = flagX + flagW / 3;
+        g2d.setColor(Color.WHITE);
+        int[] triXp = {triX, triEndX, triX};
+        int[] triYp = {flagY, triMidY, flagY + flagH};
+        g2d.fillPolygon(triXp, triYp, 3);
+
+        // Golden sun in triangle
+        int sunCx = flagX + flagW / 6;
+        int sunCy = triMidY;
+        int sunR = size / 10;
+        g2d.setColor(new Color(0xFF, 0xD7, 0x00));
+        g2d.fillOval(sunCx - sunR, sunCy - sunR, sunR * 2, sunR * 2);
+
+        // Sun rays
+        g2d.setStroke(new BasicStroke(1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int i = 0; i < 8; i++) {
+            double angle = i * Math.PI / 4;
+            int rayStart = sunR + 1;
+            int rayLen = size / 7;
+            int rx1 = sunCx + (int)(rayStart * Math.cos(angle));
+            int ry1 = sunCy + (int)(rayStart * Math.sin(angle));
+            int rx2 = sunCx + (int)((rayStart + rayLen) * Math.cos(angle));
+            int ry2 = sunCy + (int)((rayStart + rayLen) * Math.sin(angle));
+            g2d.drawLine(rx1, ry1, rx2, ry2);
+        }
+
+        // Small stars at triangle corners
+        g2d.setColor(new Color(0xFF, 0xD7, 0x00));
+        int starR = size / 14;
+        drawSmallStar(g2d, flagX + flagW / 8, flagY + flagH / 5, starR);
+        drawSmallStar(g2d, flagX + flagW / 8, flagY + flagH - flagH / 5, starR);
+        drawSmallStar(g2d, triEndX - flagW / 12, triMidY, starR);
+
+        // Flag border
+        g2d.setColor(new Color(0x4A, 0x2A, 0x0A));
+        g2d.setStroke(new BasicStroke(0.8f));
+        g2d.drawRect(flagX, flagY, flagW, flagH);
+
+        // Rank abbreviation
+        g2d.setColor(GameColors.TEXT_PRIMARY);
+        g2d.setFont(GameFonts.pieceLabel());
+        FontMetrics fm = g2d.getFontMetrics();
+        String abbr = "FLAG";
+        int abbrX = cx - fm.stringWidth(abbr) / 2;
+        int abbrY = cy + size;
+        g2d.drawString(abbr, abbrX, abbrY);
+    }
+
+    private void drawSmallStar(Graphics2D g2d, int cx, int cy, int radius) {
+        int[] xPoints = new int[10];
+        int[] yPoints = new int[10];
+        for (int i = 0; i < 10; i++) {
+            double angle = Math.PI / 2 + i * Math.PI / 5;
+            double r = (i % 2 == 0) ? radius : radius / 2;
+            xPoints[i] = cx + (int) (r * Math.cos(angle));
+            yPoints[i] = cy - (int) (r * Math.sin(angle));
+        }
+        g2d.fillPolygon(xPoints, yPoints, 10);
+    }
+
 }
