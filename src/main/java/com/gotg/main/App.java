@@ -42,7 +42,7 @@ public class App {
         SwingUtilities.invokeLater(() -> {
             FlatDarkLaf.setup();
             GameFonts.loadFonts();
-            AudioManager.getInstance();
+            AudioManager.getInstance().startAmbient();
 
             controller = new GameController();
             animator = new AnimationEngine();
@@ -163,14 +163,6 @@ public class App {
         cardLayout.show(cardPanel, name);
         frame.revalidate();
         frame.repaint();
-
-        // Manage ambient music based on screen
-        AudioManager audio = AudioManager.getInstance();
-        if (name.equals("game")) {
-            audio.startAmbient();
-        } else {
-            audio.stopAmbient();
-        }
     }
 
     private static void resetGameStats() {

@@ -5,7 +5,6 @@ import com.gotg.data.GameSettings;
 import com.gotg.events.GameStateListener;
 import com.gotg.game.*;
 import com.gotg.pieces.Piece;
-import com.gotg.pieces.Rank;
 import com.gotg.pieces.Player;
 import com.gotg.ui.theme.GameColors;
 import com.gotg.ui.theme.GameFonts;
@@ -199,12 +198,15 @@ public class SidePanel extends JPanel implements GameStateListener {
     }
 
     /**
-     * A small component that displays a captured piece as a mini icon
+     * A small component that displays a captured piece as a mini icon.
+     * Face-up pieces use the same PieceRenderer as the board for identical appearance.
+     * Face-down pieces show a dark shield with a question mark.
      */
     private class CapturedPieceIcon extends JComponent {
         private final Piece piece;
         private final int size;
         private final boolean showRank;
+        private final PieceRenderer renderer;
 
         /**
          * @param piece the captured piece to display
@@ -215,6 +217,7 @@ public class SidePanel extends JPanel implements GameStateListener {
             this.piece = piece;
             this.size = size;
             this.showRank = showRank;
+            this.renderer = new PieceRenderer();
             setPreferredSize(new Dimension(size, size));
             setSize(size, size);
         }
@@ -225,38 +228,19 @@ public class SidePanel extends JPanel implements GameStateListener {
             Graphics2D g2d = (Graphics2D) g.create();
             g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-            int margin = 2;
-            int pw = size - margin * 2;
-            int ph = size - margin * 2;
-            int px = margin;
-            int py = margin;
-
             if (showRank) {
-                // Draw colored shield background
-                Color baseColor = piece.getOwner().getColor();
-                GradientPaint gradient = new GradientPaint(
-                    px, py, lighten(baseColor, 20),
-                    px, py + ph, darken(baseColor, 20));
-                g2d.setPaint(gradient);
-
-                // Rounded rectangle shield shape
-                g2d.fillRoundRect(px, py, pw, ph, 6, 6);
-
-                // Gold border
-                g2d.setColor(GameColors.ORO_VIEJO);
-                g2d.setStroke(new BasicStroke(1.5f));
-                g2d.drawRoundRect(px, py, pw, ph, 6, 6);
-
-                // Rank badge/symbol in center
-                String badge = getCapturedBadge(piece.getRank());
-                g2d.setColor(GameColors.TEXT_PRIMARY);
-                g2d.setFont(GameFonts.uiSmall().deriveFont(Font.BOLD, size * 0.35f));
-                FontMetrics fm = g2d.getFontMetrics();
-                int textX = px + pw / 2 - fm.stringWidth(badge) / 2;
-                int textY = py + ph / 2 + fm.getAscent() / 2;
-                g2d.drawString(badge, textX, textY);
+                // Use the same PieceRenderer as the board for identical appearance
+                renderer.renderPiece(g2d, piece, 0, 0, size, true);
             } else {
-                // Face-down: dark shield with cross seal
+                // Face-down: dark shield with cross seal and question mark
+                int margin = 2;
+                int pw = size - margin * 2;
+                int ph = size - margin * 2;
+                int px = margin;
+                int py = margin;
+                int cx = px + pw / 2;
+                int cy = py + ph / 2;
+
                 g2d.setColor(new Color(0x2A, 0x1A, 0x0E));
                 g2d.fillRoundRect(px, py, pw, ph, 6, 6);
 
@@ -265,15 +249,13 @@ public class SidePanel extends JPanel implements GameStateListener {
                 g2d.drawRoundRect(px, py, pw, ph, 6, 6);
 
                 // Cross seal
-                int cx = px + pw / 2;
-                int cy = py + ph / 2;
                 int arm = size / 6;
                 g2d.setColor(new Color(0, 0, 0, 90));
                 g2d.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g2d.drawLine(cx, cy - arm, cx, cy + arm);
                 g2d.drawLine(cx - arm, cy, cx + arm, cy);
 
-                // Question mark for unknown
+                // Question mark for unknown rank
                 g2d.setColor(new Color(0xFF, 0xD7, 0x00, 120));
                 g2d.setFont(GameFonts.uiSmall().deriveFont(Font.BOLD, size * 0.35f));
                 FontMetrics fm = g2d.getFontMetrics();
@@ -281,40 +263,6 @@ public class SidePanel extends JPanel implements GameStateListener {
             }
 
             g2d.dispose();
-        }
-
-        private Color lighten(Color c, int amount) {
-            return new Color(
-                Math.min(255, c.getRed() + amount),
-                Math.min(255, c.getGreen() + amount),
-                Math.min(255, c.getBlue() + amount));
-        }
-
-        private Color darken(Color c, int amount) {
-            return new Color(
-                Math.max(0, c.getRed() - amount),
-                Math.max(0, c.getGreen() - amount),
-                Math.max(0, c.getBlue() - amount));
-        }
-
-        private String getCapturedBadge(Rank rank) {
-            return switch (rank) {
-                case GENERAL_OF_ARMY -> "★★★★★";  // ★★★★★
-                case GENERAL -> "★★★★";                  // ★★★★
-                case LIEUTENANT_GENERAL -> "★★★";              // ★★★
-                case MAJOR_GENERAL -> "★★";                        // ★★
-                case BRIGADIER_GENERAL -> "★";                           // ★
-                case COLONEL -> "★★";                               // ★★
-                case LIEUTENANT_COLONEL -> "★";                          // ★
-                case MAJOR -> "✦";                                       // ✦
-                case CAPTAIN -> "▲▲";                               // ▲▲
-                case FIRST_LIEUTENANT -> "▲";                            // ▲
-                case SECOND_LIEUTENANT -> "▲";                           // ▲
-                case SERGEANT -> "▼▼";                              // ▼▼
-                case PRIVATE -> "▼";                                     // ▼
-                case FLAG -> "⚑";                                        // ⚑
-                case SPY -> "⚔";                                         // ⚔
-            };
         }
     }
 }

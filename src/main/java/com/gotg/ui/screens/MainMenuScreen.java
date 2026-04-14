@@ -44,6 +44,8 @@ public class MainMenuScreen extends JPanel {
         gbc.gridy = 3;
         add(descriptionLabel, gbc);
 
+        updateSelection();
+
         JPanel buttonPanel = createButtonPanel(controller, onStartGame, onTutorial, onSettings);
         gbc.gridy = 4;
         gbc.insets = new Insets(30, 0, 15, 0);
