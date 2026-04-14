@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: com.gotg.ai.AIStrategiesTest
 -------------------------------------------------------------------------------
-Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.063 s -- in com.gotg.ai.AIStrategiesTest
+Tests run: 23, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in com.gotg.ai.AIStrategiesTest

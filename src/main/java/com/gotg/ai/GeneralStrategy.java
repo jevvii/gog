@@ -22,6 +22,7 @@ public class GeneralStrategy extends CommanderStrategy {
     private final int[] laneCaution = new int[BoardState.COLS];
     private int lastKnownPieceCount = -1;
     private int lastMovedLane = -1;
+    private Move previousChosenMove;
 
     @Override
     public Move selectMove(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
@@ -32,13 +33,20 @@ public class GeneralStrategy extends CommanderStrategy {
         int aiPieces = countPieces(board, aiPlayer);
         int enemyPieces = countPieces(board, aiPlayer.opponent());
         boolean fortressReady = calculateFortressIntegrity(board, aiPlayer);
-        boolean lethalStrike = canSwitchToLethalStrike(board, knowledge, aiPlayer);
+        double envoyConfidence = calculateEnvoyPathConfidence(board, knowledge, aiPlayer);
+        boolean enemyFlagRevealed = isEnemyFlagRevealed(knowledge);
+        boolean lethalStrike = canSwitchToLethalStrike(
+            board, knowledge, aiPlayer, envoyConfidence, enemyFlagRevealed
+        );
         Point overextendedOfficer = findMostOverextendedEnemyOfficer(board, aiPlayer);
+        Set<Point> suspectedFlags = collectSuspectedFlags(board, knowledge, aiPlayer);
+        boolean panicMode = suspectedFlags.stream().anyMatch(p -> distanceToBackRow(p, aiPlayer) <= 3);
         boolean dampenTempo = shouldDampenTempo(board, aiPlayer);
         boolean feignRetreatMode = overextendedOfficer != null && !lethalStrike;
+        Move bestAttackCandidate = findBestProbabilisticAttack(board, knowledge, aiPlayer);
 
         // Use minimax in endgame (few pieces remaining = clearer game tree)
-        if (aiPieces <= 6 && enemyPieces <= 6) {
+        if (!panicMode && aiPieces <= 6 && enemyPieces <= 6) {
             Move minimaxMove = minimaxRoot(board, knowledge, aiPlayer, 3);
             if (minimaxMove != null) return minimaxMove;
         }
@@ -48,24 +56,9 @@ public class GeneralStrategy extends CommanderStrategy {
         if (flagCapture != null) return flagCapture;
 
         // Priority 2: Blind the enemy by hunting spies.
-        Move spyCapture = tryCaptureRevealedSpy(board, knowledge, aiPlayer);
-        if (spyCapture != null) return spyCapture;
-
-        // Priority 3: Feigned retreat to lure deep officers into a pocket.
-        if (feignRetreatMode) {
-            Move retreat = findFeignedRetreatMove(board, aiPlayer);
-            if (retreat != null) return retreat;
-        }
-
-        // Priority 4: Calculate best attack using probabilities
-        Move bestAttack = findBestProbabilisticAttack(board, knowledge, aiPlayer);
-        if (bestAttack != null && (lethalStrike || fortressReady)) return bestAttack;
-
-        // Priority 5: March flag if winning
-        int pieceAdvantage = aiPieces - enemyPieces;
-        if (pieceAdvantage >= 2 && fortressReady) {
-            Move flagMarch = tryMarchFlag(board, aiPlayer);
-            if (flagMarch != null && random.nextDouble() < 0.5) return flagMarch;
+        if (!panicMode) {
+            Move spyCapture = tryCaptureRevealedSpy(board, knowledge, aiPlayer);
+            if (spyCapture != null) return spyCapture;
         }
 
         // Score and select best move
@@ -73,7 +66,8 @@ public class GeneralStrategy extends CommanderStrategy {
         for (Move move : allMoves) {
             int score = scoreMoveGeneral(
                 move, board, knowledge, aiPlayer, fortressReady, lethalStrike,
-                overextendedOfficer, dampenTempo, feignRetreatMode
+                overextendedOfficer, dampenTempo, feignRetreatMode, bestAttackCandidate, envoyConfidence,
+                suspectedFlags, panicMode, enemyFlagRevealed
             );
             scored.add(new ScoredMove(move, score));
         }
@@ -86,6 +80,7 @@ public class GeneralStrategy extends CommanderStrategy {
 
         Move chosen = bestMoves.get(random.nextInt(bestMoves.size()));
         lastMovedLane = chosen.to().x;
+        previousChosenMove = chosen;
         return chosen;
     }
 
@@ -100,6 +95,7 @@ public class GeneralStrategy extends CommanderStrategy {
         Arrays.fill(laneCaution, 0);
         lastKnownPieceCount = -1;
         lastMovedLane = -1;
+        previousChosenMove = null;
     }
 
     @Override
@@ -145,18 +141,29 @@ public class GeneralStrategy extends CommanderStrategy {
         return guards >= 2 && frontLine >= 5;
     }
 
-    private boolean canSwitchToLethalStrike(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
+    private boolean canSwitchToLethalStrike(
+        BoardState board,
+        AIKnowledgeModel knowledge,
+        Player aiPlayer,
+        double envoyConfidence,
+        boolean enemyFlagRevealed
+    ) {
+        if (enemyFlagRevealed) return true;
+        return envoyConfidence >= 0.85;
+    }
+
+    private boolean isEnemyFlagRevealed(AIKnowledgeModel knowledge) {
         for (Point pos : knowledge.getKnownEnemyPositions()) {
             if (knowledge.isRevealed(pos) && knowledge.getRevealedRank(pos) == Rank.FLAG) {
                 return true;
             }
         }
-        return isEnvoyPathLikelyClear(board, knowledge, aiPlayer);
+        return false;
     }
 
-    private boolean isEnvoyPathLikelyClear(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
+    private double calculateEnvoyPathConfidence(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
         Point flag = findOwnFlag(board, aiPlayer);
-        if (flag == null) return false;
+        if (flag == null) return 0.0;
         Player enemy = aiPlayer.opponent();
         int direction = (aiPlayer == Player.PLAYER_ONE) ? -1 : 1;
         int row = flag.y + direction;
@@ -178,6 +185,11 @@ public class GeneralStrategy extends CommanderStrategy {
                         risk += 1.0;
                     }
                 } else {
+                    if (!knowledge.hasMoved(p)) {
+                        risk += 1.0;
+                        cells++;
+                        continue;
+                    }
                     double highProb = 0.0;
                     double spyProb = 0.0;
                     for (Map.Entry<Rank, Double> e : knowledge.getProbabilitiesForPosition(p).entrySet()) {
@@ -193,8 +205,9 @@ public class GeneralStrategy extends CommanderStrategy {
             }
             row += direction;
         }
-        if (cells == 0) return true;
-        return (risk / cells) <= 0.10;
+        if (cells == 0) return 1.0;
+        double avgRisk = risk / cells;
+        return Math.max(0.0, 1.0 - avgRisk);
     }
 
     private boolean isPastThirdRow(Point pos, Player aiPlayer) {
@@ -312,26 +325,6 @@ public class GeneralStrategy extends CommanderStrategy {
         return best;
     }
 
-    private Move findFeignedRetreatMove(BoardState board, Player aiPlayer) {
-        int direction = aiPlayer == Player.PLAYER_ONE ? -1 : 1;
-        Move best = null;
-        int bestScore = Integer.MIN_VALUE;
-        for (Move move : CadetStrategy.enumerateAllMoves(board, aiPlayer)) {
-            Piece p = board.getPieceAt(move.from()).orElse(null);
-            if (p == null || !isMidRank(p.getRank())) continue;
-            if ((move.to().y - move.from().y) * direction >= 0) continue; // retreat
-            int score = 0;
-            if (countAdjacentEnemyOfficers(board, move.from(), aiPlayer.opponent()) > 0) score += 30;
-            if (countAdjacentEnemyOfficers(board, move.to(), aiPlayer.opponent()) > 0) score += 18;
-            if (isBackRowShuffle(move, aiPlayer)) score += 8;
-            if (score > bestScore) {
-                bestScore = score;
-                best = move;
-            }
-        }
-        return best;
-    }
-
     private Point findMostOverextendedEnemyOfficer(BoardState board, Player aiPlayer) {
         Player enemy = aiPlayer.opponent();
         Point best = null;
@@ -369,6 +362,96 @@ public class GeneralStrategy extends CommanderStrategy {
         return deepEnemyPieces >= 4;
     }
 
+    private Set<Point> collectSuspectedFlags(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
+        Set<Point> suspects = new HashSet<>();
+        Player enemy = aiPlayer.opponent();
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Point pos = new Point(x, y);
+                Piece p = board.getPieceAt(pos).orElse(null);
+                if (p == null || p.getOwner() != enemy) continue;
+                if (isSuspectedFlag(pos, knowledge, aiPlayer)) {
+                    suspects.add(pos);
+                }
+            }
+        }
+        return suspects;
+    }
+
+    private boolean isSuspectedFlag(Point pos, AIKnowledgeModel knowledge, Player aiPlayer) {
+        if (knowledge.isRevealed(pos)) return knowledge.getRevealedRank(pos) == Rank.FLAG;
+        int moves = knowledge.getEnemyMoveCount(pos);
+        int forwardMoves = knowledge.getEnemyForwardMoveCount(pos);
+        int challenges = knowledge.getEnemyChallengeCount(pos);
+        int distance = distanceToBackRow(pos, aiPlayer);
+        boolean pacifistRush = forwardMoves >= 2 && challenges == 0 && distance <= 5;
+        boolean deepRunner = moves >= 3 && distance <= 4;
+        return pacifistRush || deepRunner;
+    }
+
+    private int distanceToBackRow(Point pos, Player aiPlayer) {
+        int backRow = aiPlayer == Player.PLAYER_TWO ? 0 : BoardState.ROWS - 1;
+        return Math.abs(pos.y - backRow);
+    }
+
+    private boolean isDirectlyBlocking(Point blockPos, Point threat, Player aiPlayer) {
+        int enemyForward = aiPlayer == Player.PLAYER_TWO ? -1 : 1;
+        Point ahead = new Point(threat.x, threat.y + enemyForward);
+        if (ahead.x >= 0 && ahead.x < BoardState.COLS && ahead.y >= 0 && ahead.y < BoardState.ROWS) {
+            if (blockPos.equals(ahead)) return true;
+        }
+        return distanceToBackRow(threat, aiPlayer) <= 2
+            && blockPos.y == threat.y
+            && Math.abs(blockPos.x - threat.x) == 1;
+    }
+
+    private boolean isMoveRelevantToThreat(Move move, Set<Point> suspectedFlags, Player aiPlayer) {
+        for (Point threat : suspectedFlags) {
+            if (move.to().equals(threat) || isAdjacent(move.to(), threat) || isDirectlyBlocking(move.to(), threat, aiPlayer)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isNoFlyZoneRetreat(Move move, Set<Point> suspectedFlags, Player aiPlayer) {
+        for (Point threat : suspectedFlags) {
+            if (Math.abs(move.from().x - threat.x) > 2) continue;
+            if (!isAheadOfThreat(move.from(), threat, aiPlayer)) continue;
+            int before = Math.abs(move.from().x - threat.x) + Math.abs(move.from().y - threat.y);
+            int after = Math.abs(move.to().x - threat.x) + Math.abs(move.to().y - threat.y);
+            boolean notAdvancing = after >= before;
+            if (notAdvancing) return true;
+        }
+        return false;
+    }
+
+    private boolean isAheadOfThreat(Point ally, Point threat, Player aiPlayer) {
+        return aiPlayer == Player.PLAYER_TWO ? ally.y < threat.y : ally.y > threat.y;
+    }
+
+    private boolean hasEnvoyShieldAhead(Point flagTarget, BoardState board, Player aiPlayer) {
+        int direction = aiPlayer == Player.PLAYER_ONE ? -1 : 1;
+        for (int step = 1; step <= 2; step++) {
+            int y = flagTarget.y + (direction * step);
+            if (y < 0 || y >= BoardState.ROWS) continue;
+            for (int x = Math.max(0, flagTarget.x - 1); x <= Math.min(BoardState.COLS - 1, flagTarget.x + 1); x++) {
+                Piece p = board.getPieceAt(new Point(x, y)).orElse(null);
+                if (p != null && p.getOwner() == aiPlayer && p.getRank() != Rank.FLAG) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isInEnemyHalf(Point pos, Player aiPlayer) {
+        if (aiPlayer == Player.PLAYER_TWO) {
+            return pos.y >= BoardState.ROWS / 2;
+        }
+        return pos.y <= (BoardState.ROWS / 2) - 1;
+    }
+
     private int counterStrikeScore(BoardState board, Move move, Player aiPlayer, Point targetOfficer) {
         int score = 0;
         if (isAdjacent(move.to(), targetOfficer)) {
@@ -382,6 +465,43 @@ public class GeneralStrategy extends CommanderStrategy {
             }
         }
         return score;
+    }
+
+    private int calculateTrapPotential(Point retreatTo, BoardState board, Player aiPlayer) {
+        int nearbyAllies = countAdjacentAllies(board, retreatTo, aiPlayer);
+        int nearbyEnemies = countAdjacentAllies(board, retreatTo, aiPlayer.opponent());
+        if (nearbyAllies >= 2 && nearbyEnemies >= 1) {
+            return nearbyAllies;
+        }
+        return 0;
+    }
+
+    private int scoreConsistency(Move move) {
+        if (previousChosenMove == null) return 0;
+        if (move.from().equals(previousChosenMove.to())) {
+            int prevDx = previousChosenMove.to().x - previousChosenMove.from().x;
+            int prevDy = previousChosenMove.to().y - previousChosenMove.from().y;
+            int dx = move.to().x - move.from().x;
+            int dy = move.to().y - move.from().y;
+            if (dx == prevDx && dy == prevDy) return 10;
+            if (move.to().equals(previousChosenMove.from())) return -30;
+        }
+        return 0;
+    }
+
+    private boolean hasTrapJawSupport(Point pos, BoardState board, Player aiPlayer) {
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Point allyPos = new Point(x, y);
+                Piece p = board.getPieceAt(allyPos).orElse(null);
+                if (p == null || p.getOwner() != aiPlayer) continue;
+                if (p.getRank() == Rank.SPY || p.getRank().getValue() >= Rank.BRIGADIER_GENERAL.getValue()) {
+                    int distance = Math.abs(allyPos.x - pos.x) + Math.abs(allyPos.y - pos.y);
+                    if (distance <= 2) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean hasAdjacentUnknownEnemy(BoardState board, Point pos, AIKnowledgeModel knowledge, Player enemy) {
@@ -423,17 +543,6 @@ public class GeneralStrategy extends CommanderStrategy {
         return count;
     }
 
-    private int countAdjacentEnemyOfficers(BoardState board, Point pos, Player enemy) {
-        int count = 0;
-        for (Point adj : getAdjacent(pos)) {
-            Piece p = board.getPieceAt(adj).orElse(null);
-            if (p != null && p.getOwner() == enemy && p.getRank().getValue() >= Rank.BRIGADIER_GENERAL.getValue()) {
-                count++;
-            }
-        }
-        return count;
-    }
-
     private boolean isLikelySpy(Point pos, AIKnowledgeModel knowledge) {
         if (knowledge.isRevealed(pos)) {
             return knowledge.getRevealedRank(pos) == Rank.SPY;
@@ -463,7 +572,12 @@ public class GeneralStrategy extends CommanderStrategy {
         boolean lethalStrike,
         Point overextendedOfficer,
         boolean dampenTempo,
-        boolean feignRetreatMode
+        boolean feignRetreatMode,
+        Move bestAttackCandidate,
+        double envoyConfidence,
+        Set<Point> suspectedFlags,
+        boolean panicMode,
+        boolean enemyFlagRevealed
     ) {
         int score = 0;
         Piece movingPiece = board.getPieceAt(move.from()).get();
@@ -476,8 +590,49 @@ public class GeneralStrategy extends CommanderStrategy {
         if (move.type() == MoveType.NORMAL && forward) {
             score += 16;
         }
+        if (bestAttackCandidate != null && move.equals(bestAttackCandidate)) {
+            score += 34;
+        }
+        if (rank == Rank.FLAG && forward) {
+            boolean escorted = hasEnvoyShieldAhead(move.to(), board, aiPlayer);
+            if (!escorted) {
+                score -= 150;
+            }
+            if (lethalStrike && escorted) {
+                score += 28 + (int) Math.round(envoyConfidence * 20);
+            }
+            boolean fullyCertain = enemyFlagRevealed || envoyConfidence >= 0.999;
+            if (isInEnemyHalf(move.to(), aiPlayer) && !fullyCertain) {
+                score -= 180;
+            }
+        }
         if (move.to().x >= 3 && move.to().x <= 5) score += 5;
         score -= laneCaution[Math.max(0, Math.min(BoardState.COLS - 1, move.to().x))] * 8;
+
+        // Sentinel wall against suspected flag rushes.
+        if (move.type() == MoveType.CHALLENGE && suspectedFlags.contains(move.to())) {
+            score += 200;
+            if (rank == Rank.PRIVATE || rank == Rank.SERGEANT) {
+                score += 180; // Sacrificial probe to unmask/envoy-stop.
+            }
+        }
+        for (Point threat : suspectedFlags) {
+            if (isDirectlyBlocking(move.to(), threat, aiPlayer)) {
+                score += 150;
+            }
+            if (panicMode && isAdjacent(move.to(), threat)) {
+                score += 95;
+            }
+            if (move.to().x == threat.x && Math.abs(move.from().x - threat.x) == 1 && move.to().y == move.from().y) {
+                score += 60; // Lane reinforcement from adjacent lanes.
+            }
+        }
+        if (panicMode && !isMoveRelevantToThreat(move, suspectedFlags, aiPlayer)) {
+            score -= 45;
+        }
+        if (panicMode && isNoFlyZoneRetreat(move, suspectedFlags, aiPlayer)) {
+            score -= 140;
+        }
 
         // Probability-based scoring for unknown enemies
         if (move.type() == MoveType.CHALLENGE) {
@@ -519,8 +674,9 @@ public class GeneralStrategy extends CommanderStrategy {
         }
 
         // Aikido: lure overextended officers deeper into kill zones.
-        if (feignRetreatMode && isMidRank(rank) && backward) {
-            score += 55;
+        if (!panicMode && feignRetreatMode && isMidRank(rank) && backward) {
+            int trapPotential = calculateTrapPotential(move.to(), board, aiPlayer);
+            score += trapPotential * 15;
         }
         if (overextendedOfficer != null) {
             score += counterStrikeScore(board, move, aiPlayer, overextendedOfficer);
@@ -529,12 +685,24 @@ public class GeneralStrategy extends CommanderStrategy {
         // Private's dare - invite captures to reveal identity and set the trap.
         if (rank == Rank.PRIVATE && move.type() == MoveType.NORMAL
             && hasAdjacentUnknownEnemy(board, move.to(), knowledge, aiPlayer.opponent())) {
-            score += 34;
+            if (hasTrapJawSupport(move.to(), board, aiPlayer)) {
+                score += 40;
+            }
         }
 
         // "False flag" gaslight: occasionally move sergeant like a cautious flag.
         if (rank == Rank.SERGEANT && isFalseFlagMimicMove(move, aiPlayer)) {
             score += 20;
+        }
+
+        if (rank == Rank.SPY && !suspectedFlags.isEmpty()) {
+            for (Point threat : suspectedFlags) {
+                int before = Math.abs(move.from().x - threat.x) + Math.abs(move.from().y - threat.y);
+                int after = Math.abs(move.to().x - threat.x) + Math.abs(move.to().y - threat.y);
+                if (move.to().x == threat.x && after < before) {
+                    score += panicMode ? 90 : 65;
+                }
+            }
         }
 
         // Rank masking: revealed high officers disengage while hidden mids rotate in.
@@ -550,6 +718,8 @@ public class GeneralStrategy extends CommanderStrategy {
         if (dampenTempo && (lateral || isBackRowShuffle(move, aiPlayer))) {
             score += 24;
         }
+
+        score += scoreConsistency(move);
 
         // Fortress gate: don't overextend officers before fortress is established.
         if (!fortressReady && !lethalStrike && rank.getValue() >= Rank.BRIGADIER_GENERAL.getValue()

@@ -21,6 +21,8 @@ public class CommanderStrategy implements AIStrategy {
     private final int[] laneLossPressure = new int[BoardState.COLS];
     private static final int COORDINATED_STRIKE_BONUS = 30;
     private static final int MOMENTUM_STEP = 5;
+    private static final int COHESION_BONUS = 25;
+    private static final int VANGUARD_PUSH = 60;
     private int lastKnownPieceCount = -1;
     private int lastMovedLane = -1;
     private int offensiveMomentum = 0;
@@ -29,6 +31,8 @@ public class CommanderStrategy implements AIStrategy {
     private Move previousMove;
     private int previousSpearheadLane = -1;
     private int previousLaneOfficerCount = -1;
+    private boolean leaderSurgeActive = false;
+    private int leaderSurgeLane = -1;
 
     @Override
     public Move selectMove(BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {
@@ -37,23 +41,28 @@ public class CommanderStrategy implements AIStrategy {
         updateLaneLossMemory(board, aiPlayer);
         int spearheadLane = determineSpearheadLane(board, aiPlayer);
         updateOffensiveMomentum(board, aiPlayer, spearheadLane);
+        boolean breachReachedMidMap = hasBreachReachedMidMap(board, aiPlayer);
+        boolean followSurge = leaderSurgeActive;
+        int followLane = leaderSurgeLane;
+        leaderSurgeActive = false;
+        leaderSurgeLane = -1;
 
         // Priority 1: Capture revealed flag
         Move flagCapture = tryCaptureRevealedFlag(board, knowledge, aiPlayer);
         if (flagCapture != null) return flagCapture;
 
-        // Priority 2: Attack revealed piece if we win
-        Move winningAttack = findWinningAttack(board, knowledge, aiPlayer);
-        if (winningAttack != null) return winningAttack;
+        // Once the corridor breaks mid-map, the flag should start marching behind the vanguard.
+        if (breachReachedMidMap) {
+            Move escortedFlagMarch = findEscortedFlagMarch(board, aiPlayer);
+            if (escortedFlagMarch != null) return escortedFlagMarch;
+        }
 
-        // Priority 3: March flag toward victory if path is clear
-        Move flagMarch = tryMarchFlag(board, aiPlayer);
-        if (flagMarch != null && random.nextDouble() < 0.7) return flagMarch;
-
-        // Priority 4: Advance pieces
+        // Score all moves to maintain coordinated lane pressure.
         List<ScoredMove> scored = new ArrayList<>();
         for (Move move : allMoves) {
-            int score = scoreMove(move, board, knowledge, aiPlayer, spearheadLane);
+            int score = scoreMove(
+                move, board, knowledge, aiPlayer, spearheadLane, breachReachedMidMap, followSurge, followLane
+            );
             scored.add(new ScoredMove(move, score));
         }
 
@@ -64,6 +73,13 @@ public class CommanderStrategy implements AIStrategy {
             .toList();
 
         Move chosen = bestMoves.get(random.nextInt(bestMoves.size()));
+        Piece chosenPiece = board.getPieceAt(chosen.from()).orElse(null);
+        if (chosenPiece != null
+            && chosenPiece.getRank() == Rank.GENERAL_OF_ARMY
+            && isForwardMove(chosen, aiPlayer)) {
+            leaderSurgeActive = true;
+            leaderSurgeLane = chosen.to().x;
+        }
         lastMovedLane = chosen.to().x;
         previousMove = chosen;
         previousSpearheadLane = spearheadLane;
@@ -86,6 +102,8 @@ public class CommanderStrategy implements AIStrategy {
         previousMove = null;
         previousSpearheadLane = -1;
         previousLaneOfficerCount = -1;
+        leaderSurgeActive = false;
+        leaderSurgeLane = -1;
     }
 
     @Override
@@ -192,7 +210,16 @@ public class CommanderStrategy implements AIStrategy {
         return null;
     }
 
-    int scoreMove(Move move, BoardState board, AIKnowledgeModel knowledge, Player aiPlayer, int spearheadLane) {
+    int scoreMove(
+        Move move,
+        BoardState board,
+        AIKnowledgeModel knowledge,
+        Player aiPlayer,
+        int spearheadLane,
+        boolean breachReachedMidMap,
+        boolean followSurge,
+        int followLane
+    ) {
         int score = 0;
         Piece movingPiece = board.getPieceAt(move.from()).get();
         int direction = (aiPlayer == Player.PLAYER_ONE) ? -1 : 1;
@@ -212,6 +239,9 @@ public class CommanderStrategy implements AIStrategy {
         if (move.from().x != spearheadLane && move.to().x == spearheadLane) score += 10;
         if (isInsideBreachCorridor(move.to())) score += 25;
         if (isAdvancingIntoEnemyHalf(move.to(), aiPlayer)) score += 15 * offensiveMomentum;
+        if (isCorridorCohesionMove(board, move, aiPlayer)) score += COHESION_BONUS;
+        if (isInsideBreachCorridor(move.from()) && !isInsideBreachCorridor(move.to())) score -= 80;
+        if (followSurge && followLane >= 0 && move.to().x == followLane && forward) score += 15;
 
         // "Memory of loss": commander doubles down where losses happened
         score += laneLossPressure[Math.max(0, Math.min(BoardState.COLS - 1, move.to().x))] * 4;
@@ -223,6 +253,16 @@ public class CommanderStrategy implements AIStrategy {
                 : knowledge.getProbableRank(move.to());
             if (enemyRank == null) enemyRank = Rank.CAPTAIN;
             ChallengeResult result = RulesEngine.resolveChallenge(movingPiece.getRank(), enemyRank);
+            double winProb = 0.0;
+            if (knowledge.isRevealed(move.to())) {
+                winProb = result == ChallengeResult.ATTACKER_WINS ? 1.0 : 0.0;
+            } else {
+                for (Map.Entry<Rank, Double> entry : knowledge.getProbabilitiesForPosition(move.to()).entrySet()) {
+                    if (RulesEngine.resolveChallenge(movingPiece.getRank(), entry.getKey()) == ChallengeResult.ATTACKER_WINS) {
+                        winProb += entry.getValue();
+                    }
+                }
+            }
 
             if (result == ChallengeResult.ATTACKER_WINS) {
                 score += 70 + enemyRank.getValue() * 8;
@@ -241,6 +281,11 @@ public class CommanderStrategy implements AIStrategy {
             // Commander sometimes ignores immediate recapture (punishable mistake)
             if (isImmediatelyRecaptured(board, move, aiPlayer) && random.nextDouble() >= RISK_APPETITE) {
                 score -= 22;
+            }
+
+            if ((movingPiece.getRank() == Rank.GENERAL_OF_ARMY || movingPiece.getRank() == Rank.GENERAL)
+                && winProb < 0.40) {
+                score -= 100;
             }
 
             // Energetic chase: overcommit against probable hidden flag lanes.
@@ -273,10 +318,17 @@ public class CommanderStrategy implements AIStrategy {
             score -= 50;
         }
 
-        // Normal flag caution only before all-in mode.
-        if (!allIn && movingPiece.getRank() == Rank.FLAG) {
-            if ((move.to().y - move.from().y) * direction > 0) {
-                score -= 50; // Flag shouldn't advance
+        // Vanguard: once breach is mid-map, flag advances behind officers.
+        if (movingPiece.getRank() == Rank.FLAG) {
+            if (breachReachedMidMap && forward) {
+                if (hasOfficerAhead(move.to(), board, aiPlayer, direction)) {
+                    score += VANGUARD_PUSH;
+                    score += scoreFlagTailDistance(move.to(), board, aiPlayer, direction);
+                } else {
+                    score -= 20;
+                }
+            } else if (!allIn && forward) {
+                score -= 50; // Flag shouldn't advance before corridor is established
             }
         }
 
@@ -330,9 +382,50 @@ public class CommanderStrategy implements AIStrategy {
         return bestLane;
     }
 
+    private boolean hasBreachReachedMidMap(BoardState board, Player aiPlayer) {
+        int thresholdRow = BoardState.ROWS / 2;
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Piece p = board.getPieceAt(new Point(x, y)).orElse(null);
+                if (p == null || p.getOwner() != aiPlayer) continue;
+                if (!p.getRank().isOfficer() || !isInsideBreachCorridor(new Point(x, y))) continue;
+                if (aiPlayer == Player.PLAYER_TWO && y >= thresholdRow) return true;
+                if (aiPlayer == Player.PLAYER_ONE && y <= thresholdRow - 1) return true;
+            }
+        }
+        return false;
+    }
+
+    private Move findEscortedFlagMarch(BoardState board, Player aiPlayer) {
+        Point flagPos = null;
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Point pos = new Point(x, y);
+                Piece p = board.getPieceAt(pos).orElse(null);
+                if (p != null && p.getOwner() == aiPlayer && p.getRank() == Rank.FLAG) {
+                    flagPos = pos;
+                    break;
+                }
+            }
+            if (flagPos != null) break;
+        }
+        if (flagPos == null) return null;
+        int direction = aiPlayer == Player.PLAYER_ONE ? -1 : 1;
+        Point advance = new Point(flagPos.x, flagPos.y + direction);
+        if (advance.y < 0 || advance.y >= BoardState.ROWS) return null;
+        if (board.getPieceAt(advance).isPresent()) return null;
+        if (!hasOfficerAhead(advance, board, aiPlayer, direction)) return null;
+        return new Move(flagPos, advance, MoveType.NORMAL);
+    }
+
     private boolean isLikelyFlagZone(Point pos, Player aiPlayer) {
         int enemyBackRow = aiPlayer == Player.PLAYER_ONE ? 0 : BoardState.ROWS - 1;
         return Math.abs(pos.y - enemyBackRow) <= 1;
+    }
+
+    private boolean isForwardMove(Move move, Player aiPlayer) {
+        int direction = aiPlayer == Player.PLAYER_ONE ? -1 : 1;
+        return (move.to().y - move.from().y) * direction > 0;
     }
 
     private void updateLaneLossMemory(BoardState board, Player aiPlayer) {
@@ -392,6 +485,54 @@ public class CommanderStrategy implements AIStrategy {
             if (p != null && p.getOwner() == enemy) count++;
         }
         return count;
+    }
+
+    private boolean isCorridorCohesionMove(BoardState board, Move move, Player aiPlayer) {
+        if (!isInsideBreachCorridor(move.to())) return false;
+        Piece mover = board.getPieceAt(move.from()).orElse(null);
+        if (mover == null || !mover.getRank().isOfficer()) return false;
+        for (Point adj : getAdjacentPoints(move.to())) {
+            if (adj.equals(move.from())) continue;
+            Piece p = board.getPieceAt(adj).orElse(null);
+            if (p != null && p.getOwner() == aiPlayer && p.getRank().isOfficer() && isInsideBreachCorridor(adj)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasOfficerAhead(Point flagTarget, BoardState board, Player aiPlayer, int direction) {
+        Point ahead = new Point(flagTarget.x, flagTarget.y + direction);
+        if (ahead.y < 0 || ahead.y >= BoardState.ROWS) return false;
+        Piece p = board.getPieceAt(ahead).orElse(null);
+        return p != null && p.getOwner() == aiPlayer && p.getRank().isOfficer();
+    }
+
+    private int scoreFlagTailDistance(Point flagTarget, BoardState board, Player aiPlayer, int direction) {
+        Point lead = findLeadOfficerInCorridor(board, aiPlayer, direction);
+        if (lead == null) return 0;
+        int gap = direction > 0 ? (lead.y - flagTarget.y) : (flagTarget.y - lead.y);
+        if (gap >= 1 && gap <= 2) return 25;
+        if (gap > 2) return 10;
+        return -20;
+    }
+
+    private Point findLeadOfficerInCorridor(BoardState board, Player aiPlayer, int direction) {
+        Point best = null;
+        for (int y = 0; y < BoardState.ROWS; y++) {
+            for (int x = 0; x < BoardState.COLS; x++) {
+                Point pos = new Point(x, y);
+                Piece p = board.getPieceAt(pos).orElse(null);
+                if (p == null || p.getOwner() != aiPlayer) continue;
+                if (!p.getRank().isOfficer() || !isInsideBreachCorridor(pos)) continue;
+                if (best == null) {
+                    best = pos;
+                } else if ((direction > 0 && pos.y > best.y) || (direction < 0 && pos.y < best.y)) {
+                    best = pos;
+                }
+            }
+        }
+        return best;
     }
 
     private boolean isBypassPivotMove(Move move, BoardState board, AIKnowledgeModel knowledge, Player aiPlayer) {

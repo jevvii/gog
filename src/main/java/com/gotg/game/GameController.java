@@ -75,6 +75,7 @@ public class GameController {
             if (aiKnowledge != null && currentPlayer == Player.PLAYER_ONE) {
                 if (result == ChallengeResult.ATTACKER_WINS) {
                     aiKnowledge.observeEnemyMove(from, to);
+                    aiKnowledge.incrementEnemyChallengeAt(to);
                     aiKnowledge.updateFromChallenge(to, attacker.getRank());
                 } else if (result == ChallengeResult.DEFENDER_WINS) {
                     aiKnowledge.removeEnemyAt(from);

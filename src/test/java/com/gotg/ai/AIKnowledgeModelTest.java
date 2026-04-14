@@ -62,4 +62,38 @@ class AIKnowledgeModelTest {
         model.updateAfterCapture(Rank.CAPTAIN);
         assertEquals(0, model.getRemainingCount(Rank.CAPTAIN));
     }
+
+    @Test
+    void observeEnemyMoveTracksPerPieceMoveCount() {
+        Point from = new Point(4, 4);
+        Point to = new Point(4, 5);
+        Point to2 = new Point(5, 5);
+        model.observeEnemyMove(from, to);
+        model.observeEnemyMove(to, to2);
+        assertEquals(2, model.getEnemyMoveCount(to2));
+        assertEquals(0, model.getEnemyMoveCount(from));
+    }
+
+    @Test
+    void removeEnemyAtClearsMoveCount() {
+        Point from = new Point(3, 3);
+        Point to = new Point(3, 4);
+        model.observeEnemyMove(from, to);
+        assertEquals(1, model.getEnemyMoveCount(to));
+        model.removeEnemyAt(to);
+        assertEquals(0, model.getEnemyMoveCount(to));
+    }
+
+    @Test
+    void observeEnemyMoveTracksForwardAndChallengeCounts() {
+        Point p1 = new Point(4, 6);
+        Point p2 = new Point(4, 5);
+        Point p3 = new Point(4, 4);
+        model.observeEnemyMove(p1, p2);
+        model.observeEnemyMove(p2, p3);
+        model.incrementEnemyChallengeAt(p3);
+        assertEquals(2, model.getEnemyMoveCount(p3));
+        assertEquals(2, model.getEnemyForwardMoveCount(p3));
+        assertEquals(1, model.getEnemyChallengeCount(p3));
+    }
 }

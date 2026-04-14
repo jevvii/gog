@@ -59,6 +59,21 @@ class AIStrategiesTest {
     }
 
     @Test
+    void commanderStartsFlagEnvoyWhenBreachReachesMidMap() {
+        board.placePiece(new Piece(Rank.FLAG, Player.PLAYER_TWO), new Point(4, 1));
+        board.placePiece(new Piece(Rank.GENERAL, Player.PLAYER_TWO), new Point(4, 3));
+        board.placePiece(new Piece(Rank.LIEUTENANT_GENERAL, Player.PLAYER_TWO), new Point(4, 4));
+        board.placePiece(new Piece(Rank.PRIVATE, Player.PLAYER_TWO), new Point(0, 0));
+
+        CommanderStrategy commander = new CommanderStrategy();
+        Move move = commander.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(new Point(4, 1), move.from());
+        assertEquals(new Point(4, 2), move.to());
+        assertEquals(MoveType.NORMAL, move.type());
+    }
+
+    @Test
     void generalReturnsAMoveWhenMovesExist() {
         board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 4));
         GeneralStrategy general = new GeneralStrategy();
@@ -89,6 +104,54 @@ class AIStrategiesTest {
         Move move = general.selectMove(board, knowledge, Player.PLAYER_TWO);
         assertNotNull(move);
         assertEquals(new Point(4, 5), move.to());
+        assertEquals(MoveType.CHALLENGE, move.type());
+    }
+
+    @Test
+    void generalBlocksSuspectedFlagRushNearBackRow() {
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(3, 1));
+        board.placePiece(new Piece(Rank.PRIVATE, Player.PLAYER_TWO), new Point(0, 0));
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_ONE), new Point(4, 2));
+
+        knowledge.observeEnemyMove(new Point(4, 5), new Point(4, 4));
+        knowledge.observeEnemyMove(new Point(4, 4), new Point(4, 3));
+        knowledge.observeEnemyMove(new Point(4, 3), new Point(4, 2));
+
+        GeneralStrategy general = new GeneralStrategy();
+        Move move = general.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertTrue(
+            move.to().equals(new Point(4, 1))
+                || move.to().equals(new Point(3, 2))
+                || move.to().equals(new Point(5, 2))
+        );
+    }
+
+    @Test
+    void generalAvoidsBlindFlagAdvanceWithoutEscort() {
+        board.placePiece(new Piece(Rank.FLAG, Player.PLAYER_TWO), new Point(4, 1));
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(0, 0));
+
+        GeneralStrategy general = new GeneralStrategy();
+        Move move = general.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertNotEquals(new Point(4, 1), move.from());
+    }
+
+    @Test
+    void generalUsesSacrificialProbeAgainstPacifistSuspect() {
+        board.placePiece(new Piece(Rank.PRIVATE, Player.PLAYER_TWO), new Point(4, 1));
+        board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_ONE), new Point(4, 2));
+        knowledge.observeEnemyMove(new Point(4, 6), new Point(4, 5));
+        knowledge.observeEnemyMove(new Point(4, 5), new Point(4, 4));
+        knowledge.observeEnemyMove(new Point(4, 4), new Point(4, 3));
+        knowledge.observeEnemyMove(new Point(4, 3), new Point(4, 2));
+
+        GeneralStrategy general = new GeneralStrategy();
+        Move move = general.selectMove(board, knowledge, Player.PLAYER_TWO);
+        assertNotNull(move);
+        assertEquals(new Point(4, 1), move.from());
+        assertEquals(new Point(4, 2), move.to());
         assertEquals(MoveType.CHALLENGE, move.type());
     }
 

@@ -12,6 +12,9 @@ public class AIKnowledgeModel {
     private final Set<Point> knownEnemyPositions = new HashSet<>();
     private final Set<Point> movedEnemyPositions = new HashSet<>();
     private final Map<Rank, Integer> eliminationLog = new EnumMap<>(Rank.class);
+    private final Map<Point, Integer> enemyMoveCounts = new HashMap<>();
+    private final Map<Point, Integer> enemyForwardMoveCounts = new HashMap<>();
+    private final Map<Point, Integer> enemyChallengeCounts = new HashMap<>();
 
     public AIKnowledgeModel(Player aiPlayer) {
         this.aiPlayer = aiPlayer;
@@ -35,6 +38,20 @@ public class AIKnowledgeModel {
     public void observeEnemyMove(Point from, Point to) {
         Point fromCopy = new Point(from);
         Point toCopy = new Point(to);
+        int previousMoves = enemyMoveCounts.getOrDefault(fromCopy, 0);
+        enemyMoveCounts.remove(fromCopy);
+        enemyMoveCounts.put(toCopy, previousMoves + 1);
+        int previousForwardMoves = enemyForwardMoveCounts.getOrDefault(fromCopy, 0);
+        enemyForwardMoveCounts.remove(fromCopy);
+        int enemyForwardDirection = (aiPlayer == Player.PLAYER_TWO) ? -1 : 1;
+        if ((toCopy.y - fromCopy.y) * enemyForwardDirection > 0) {
+            previousForwardMoves++;
+        }
+        enemyForwardMoveCounts.put(toCopy, previousForwardMoves);
+        int previousChallenges = enemyChallengeCounts.getOrDefault(fromCopy, 0);
+        enemyChallengeCounts.remove(fromCopy);
+        enemyChallengeCounts.put(toCopy, previousChallenges);
+
         movedEnemyPositions.add(fromCopy);
         movedEnemyPositions.add(toCopy);
         knownEnemyPositions.remove(fromCopy);
@@ -51,6 +68,9 @@ public class AIKnowledgeModel {
         knownEnemyPositions.remove(copy);
         movedEnemyPositions.remove(copy);
         revealedEnemyRanks.remove(copy);
+        enemyMoveCounts.remove(copy);
+        enemyForwardMoveCounts.remove(copy);
+        enemyChallengeCounts.remove(copy);
     }
 
     public Map<Rank, Double> getProbabilitiesForPosition(Point position) {
@@ -116,6 +136,23 @@ public class AIKnowledgeModel {
 
     public boolean hasMoved(Point position) {
         return movedEnemyPositions.contains(position);
+    }
+
+    public int getEnemyMoveCount(Point position) {
+        return enemyMoveCounts.getOrDefault(position, 0);
+    }
+
+    public int getEnemyForwardMoveCount(Point position) {
+        return enemyForwardMoveCounts.getOrDefault(position, 0);
+    }
+
+    public int getEnemyChallengeCount(Point position) {
+        return enemyChallengeCounts.getOrDefault(position, 0);
+    }
+
+    public void incrementEnemyChallengeAt(Point position) {
+        Point copy = new Point(position);
+        enemyChallengeCounts.put(copy, enemyChallengeCounts.getOrDefault(copy, 0) + 1);
     }
 
     public Map<Rank, Integer> getEliminationLog() {
