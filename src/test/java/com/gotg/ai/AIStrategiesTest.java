@@ -84,6 +84,38 @@ class AIStrategiesTest {
     }
 
     @Test
+    void traitorPrioritizesFlagDefenseAgainstImmediateThreat() {
+        board.placePiece(new Piece(Rank.FLAG, Player.PLAYER_TWO), new Point(4, 0));
+        board.placePiece(new Piece(Rank.SERGEANT, Player.PLAYER_TWO), new Point(3, 1));
+        board.placePiece(new Piece(Rank.PRIVATE, Player.PLAYER_ONE), new Point(4, 1));
+
+        TraitorStrategy traitor = new TraitorStrategy();
+        Move move = traitor.selectMove(board, knowledge, Player.PLAYER_TWO);
+
+        assertNotNull(move);
+        assertEquals(new Point(3, 1), move.from());
+        assertEquals(new Point(4, 1), move.to());
+        assertEquals(MoveType.CHALLENGE, move.type());
+    }
+
+    @Test
+    void traitorAvoidsSuicidalGeneralAttackOnSpy() {
+        board.placePiece(new Piece(Rank.GENERAL, Player.PLAYER_TWO), new Point(4, 4));
+        board.placePiece(new Piece(Rank.PRIVATE, Player.PLAYER_TWO), new Point(3, 5));
+        board.placePiece(new Piece(Rank.SPY, Player.PLAYER_ONE), new Point(4, 5));
+
+        TraitorStrategy traitor = new TraitorStrategy();
+        Move move = traitor.selectMove(board, knowledge, Player.PLAYER_TWO);
+
+        assertNotNull(move);
+        assertFalse(
+            move.from().equals(new Point(4, 4))
+                && move.to().equals(new Point(4, 5))
+                && move.type() == MoveType.CHALLENGE
+        );
+    }
+
+    @Test
     void enumerateAllMovesFindsAllLegalMoves() {
         board.placePiece(new Piece(Rank.CAPTAIN, Player.PLAYER_TWO), new Point(4, 4));
         board.placePiece(new Piece(Rank.SERGEANT, Player.PLAYER_TWO), new Point(0, 0));
