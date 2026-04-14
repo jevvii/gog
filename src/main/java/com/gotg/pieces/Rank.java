@@ -40,8 +40,8 @@ public enum Rank {
             case GENERAL_OF_ARMY -> "★★★★★";
             case GENERAL -> "★★★★☆";
             case LIEUTENANT_GENERAL -> "★★★☆☆";
-            case MAJOR_GENERAL -> "★★★☆☆";
-            case BRIGADIER_GENERAL -> "★★☆☆☆";
+            case MAJOR_GENERAL -> "★★☆☆☆";
+            case BRIGADIER_GENERAL -> "★☆☆☆☆";
             case COLONEL -> "★★☆☆☆";
             case LIEUTENANT_COLONEL -> "★★☆☆☆";
             case MAJOR -> "★☆☆☆☆";
@@ -60,8 +60,8 @@ public enum Rank {
             case GENERAL_OF_ARMY -> "★★★★★";
             case GENERAL -> "★★★★";
             case LIEUTENANT_GENERAL -> "★★★";
-            case MAJOR_GENERAL -> "★★★";
-            case BRIGADIER_GENERAL -> "★★";
+            case MAJOR_GENERAL -> "★★";
+            case BRIGADIER_GENERAL -> "★";
             case COLONEL -> "**";
             case LIEUTENANT_COLONEL -> "* *";
             case MAJOR -> "*";

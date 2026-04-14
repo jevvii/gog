@@ -97,7 +97,7 @@ public class PieceRenderer {
 
     private void drawTierBorder(Graphics2D g2d, Shape shield, Rank rank, int px, int py, int pw, int ph) {
         int value = rank.getValue();
-        if (value >= 11) {
+        if (value >= 10) {
             // ALTO_MANDO: double border with fleurons
             drawFleuronBorder(g2d, shield, px, py, pw, ph);
         } else if (value >= 7) {
@@ -161,7 +161,7 @@ public class PieceRenderer {
         boolean isPhilippineStyle = (owner == Player.PLAYER_ONE);
 
         // Draw insignia based on rank tier and style
-        if (value >= 11) {
+        if (value >= 10) {
             // ALTO_MANDO: Stars (Philippine) or Burgundian crosses (Spanish)
             if (isPhilippineStyle) {
                 int starCount = getStarCountForGeneral(rank);
@@ -209,8 +209,9 @@ public class PieceRenderer {
         return switch (rank) {
             case GENERAL_OF_ARMY -> 5;
             case GENERAL -> 4;
-            case LIEUTENANT_GENERAL, MAJOR_GENERAL -> 3;
-            case BRIGADIER_GENERAL -> 2;
+            case LIEUTENANT_GENERAL -> 3;
+            case MAJOR_GENERAL -> 2;
+            case BRIGADIER_GENERAL -> 1;
             default -> 1;
         };
     }
@@ -237,17 +238,34 @@ public class PieceRenderer {
     }
 
     private void drawPhilippineOfficerSymbols(Graphics2D g2d, Rank rank, int centerX, int y, int size) {
-        g2d.setColor(GameColors.ORO_VIEJO);
-        g2d.setFont(GameFonts.pieceLabel().deriveFont(Font.BOLD, size * 1.2f));
-        FontMetrics fm = g2d.getFontMetrics();
-        String symbol = switch (rank) {
-            case COLONEL -> "**";
-            case LIEUTENANT_COLONEL -> "* *";
-            case MAJOR -> "*";
-            default -> "*";
+        int count = switch (rank) {
+            case COLONEL -> 3;
+            case LIEUTENANT_COLONEL -> 2;
+            case MAJOR -> 1;
+            default -> 1;
         };
-        int x = centerX - fm.stringWidth(symbol) / 2;
-        g2d.drawString(symbol, x, y + size / 2);
+        drawAsteriskRow(g2d, centerX, y, count, size);
+    }
+
+    private void drawAsteriskRow(Graphics2D g2d, int centerX, int y, int count, int size) {
+        g2d.setColor(GameColors.ORO_VIEJO);
+        int spacing = size + 2;
+        int startX = centerX - (count - 1) * spacing / 2;
+        for (int i = 0; i < count; i++) {
+            drawSixPointedStar(g2d, startX + i * spacing, y, size / 2);
+        }
+    }
+
+    private void drawSixPointedStar(Graphics2D g2d, int cx, int cy, int radius) {
+        int[] xPoints = new int[12];
+        int[] yPoints = new int[12];
+        for (int i = 0; i < 12; i++) {
+            double angle = Math.PI / 2 + i * Math.PI / 6;
+            double r = (i % 2 == 0) ? radius : radius * 0.4;
+            xPoints[i] = cx + (int) (r * Math.cos(angle));
+            yPoints[i] = cy - (int) (r * Math.sin(angle));
+        }
+        g2d.fillPolygon(xPoints, yPoints, 12);
     }
 
     private void drawPhilippineJuniorOfficerSymbols(Graphics2D g2d, Rank rank, int centerX, int y, int size) {
@@ -303,8 +321,8 @@ public class PieceRenderer {
             case GENERAL_OF_ARMY -> 5;
             case GENERAL -> 4;
             case LIEUTENANT_GENERAL -> 3;
-            case MAJOR_GENERAL -> 3;
-            case BRIGADIER_GENERAL -> 2;
+            case MAJOR_GENERAL -> 2;
+            case BRIGADIER_GENERAL -> 1;
             default -> 1;
         };
     }
@@ -333,8 +351,9 @@ public class PieceRenderer {
 
     private int getChevronCount(Rank rank) {
         return switch (rank) {
-            case COLONEL, LIEUTENANT_COLONEL -> 3;
-            case MAJOR -> 2;
+            case COLONEL -> 3;
+            case LIEUTENANT_COLONEL -> 2;
+            case MAJOR -> 1;
             case CAPTAIN, FIRST_LIEUTENANT, SECOND_LIEUTENANT -> 1;
             default -> 1;
         };
@@ -376,8 +395,8 @@ public class PieceRenderer {
             case GENERAL_OF_ARMY -> "5*";
             case GENERAL -> "4*";
             case LIEUTENANT_GENERAL -> "3*";
-            case MAJOR_GENERAL -> "3*";
-            case BRIGADIER_GENERAL -> "2*";
+            case MAJOR_GENERAL -> "2*";
+            case BRIGADIER_GENERAL -> "1*";
             case COLONEL -> "COL";
             case LIEUTENANT_COLONEL -> "LTC";
             case MAJOR -> "MAJ";

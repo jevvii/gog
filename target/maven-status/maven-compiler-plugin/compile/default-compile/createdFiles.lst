@@ -1,6 +1,7 @@
 com/gotg/game/MoveType.class
 com/gotg/ai/TraitorStrategy.class
 com/gotg/ai/CommanderStrategy.class
+com/gotg/ui/components/ToggleSwitch.class
 com/gotg/ai/CommanderStrategy$ScoredMove.class
 com/gotg/ui/animation/AnimationEngine.class
 com/gotg/ui/components/SidePanel.class
@@ -8,6 +9,7 @@ com/gotg/ui/screens/SettingsScreen.class
 com/gotg/ai/GeneralStrategy$1.class
 com/gotg/ui/animation/AnimationEngine$Animation.class
 com/gotg/ui/screens/TutorialScreen$1.class
+com/gotg/ui/screens/TutorialScreen$1Tip.class
 com/gotg/ui/screens/MainMenuScreen$DifficultyCard.class
 com/gotg/ui/components/PlaybookOverlay$1.class
 com/gotg/ui/screens/VictoryScreen$1.class
@@ -49,12 +51,15 @@ com/gotg/game/WinCondition.class
 com/gotg/ui/screens/MainMenuScreen$1.class
 com/gotg/data/FormationTemplates.class
 com/gotg/game/GameController.class
+com/gotg/ui/components/VolumeSlider$1.class
 com/gotg/game/GameState.class
 com/gotg/ui/screens/SetupScreen$BoardSetupPanel.class
 com/gotg/ai/AIKnowledgeModel.class
+com/gotg/ui/components/VolumeSlider.class
 com/gotg/ui/components/SidePanel$1.class
 com/gotg/ui/components/ModernButton.class
 com/gotg/data/FormationPreset.class
+com/gotg/ui/components/ToggleSwitch$1.class
 com/gotg/audio/SoundEffect.class
 com/gotg/game/BoardState$1.class
 com/gotg/main/App$1.class
@@ -63,11 +68,14 @@ com/gotg/pieces/Rank.class
 com/gotg/ui/components/PieceRenderer.class
 com/gotg/ui/screens/SetupScreen.class
 com/gotg/events/GameStateListener.class
+com/gotg/ui/screens/TutorialScreen$1PieceCategory.class
 com/gotg/ui/components/PieceRenderer$1.class
+com/gotg/ui/screens/SettingsScreen$SettingCardPanel.class
 com/gotg/ui/screens/TutorialScreen.class
 com/gotg/ui/screens/SetupScreen$1.class
 com/gotg/pieces/Player.class
 com/gotg/ui/components/SidePanel$CapturedPieceIcon.class
 com/gotg/ai/GeneralStrategy.class
+com/gotg/ui/components/VolumeSlider$2.class
 com/gotg/ui/screens/SetupScreen$BoardSetupPanel$1.class
 com/gotg/ui/screens/MainMenuScreen.class

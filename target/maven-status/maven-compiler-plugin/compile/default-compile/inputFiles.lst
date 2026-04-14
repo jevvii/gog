@@ -32,6 +32,8 @@
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/components/PieceRenderer.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/components/PlaybookOverlay.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/components/SidePanel.java
+/home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/components/ToggleSwitch.java
+/home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/components/VolumeSlider.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/screens/GameScreen.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/screens/MainMenuScreen.java
 /home/javvii/Midterm/OOPR212/GOG/src/main/java/com/gotg/ui/screens/SettingsScreen.java

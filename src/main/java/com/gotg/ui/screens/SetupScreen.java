@@ -631,14 +631,25 @@ public class SetupScreen extends JPanel {
                 g2d.setColor(new Color(60, 60, 70));
                 g2d.fillRoundRect(centerX - 8, centerY + 2, 16, 3, 1, 1);
                 g2d.fillRoundRect(centerX - 6, centerY - 6, 12, 8, 2, 2);
-            } else {
-                // Draw stars
-                int starCount = getStarCountForRank(rank);
-                if (starCount > 0) {
-                    drawMiniStars(g2d, centerX, centerY - 2, starCount, 5);
-                }
+            } else if (rank == Rank.SERGEANT) {
+                // Sergeant: double chevron
+                drawMiniChevrons(g2d, centerX, centerY - 3, 2, 7);
+            } else if (rank == Rank.PRIVATE) {
+                // Private: single chevron
+                drawMiniChevrons(g2d, centerX, centerY - 3, 1, 7);
+            } else if (rank.getValue() >= 10) {
+                // Generals: 5-pointed stars
+                int count = getGeneralStarCount(rank);
+                drawMiniStars(g2d, centerX, centerY - 3, count, iconSizeForCount(count));
+            } else if (rank.getValue() >= 7) {
+                // Senior officers: 6-pointed stars (asterisks)
+                int count = getSeniorOfficerCount(rank);
+                drawMiniAsterisks(g2d, centerX, centerY - 3, count, iconSizeForCount(count));
+            } else if (rank.getValue() >= 3) {
+                // Junior officers: triangles
+                int count = getJuniorOfficerCount(rank);
+                drawMiniTriangles(g2d, centerX, centerY - 3, count, iconSizeForCount(count));
             }
-
             // Rank abbreviation
             g2d.setColor(textColor);
             g2d.setFont(new Font("SansSerif", Font.BOLD, 9));
@@ -674,13 +685,42 @@ public class SetupScreen extends JPanel {
             g2d.dispose();
         }
 
-        private int getStarCountForRank(Rank rank) {
+        private int getGeneralStarCount(Rank rank) {
             return switch (rank) {
                 case GENERAL_OF_ARMY -> 5;
                 case GENERAL -> 4;
-                case LIEUTENANT_GENERAL, MAJOR_GENERAL -> 3;
-                case BRIGADIER_GENERAL, COLONEL, LIEUTENANT_COLONEL -> 2;
-                case MAJOR, CAPTAIN, FIRST_LIEUTENANT, SECOND_LIEUTENANT -> 1;
+                case LIEUTENANT_GENERAL -> 3;
+                case MAJOR_GENERAL -> 2;
+                case BRIGADIER_GENERAL -> 1;
+                default -> 0;
+            };
+        }
+
+        private int iconSizeForCount(int count) {
+            return switch (count) {
+                case 1 -> 10;
+                case 2 -> 8;
+                case 3 -> 7;
+                case 4 -> 6;
+                case 5 -> 5;
+                default -> 5;
+            };
+        }
+
+        private int getSeniorOfficerCount(Rank rank) {
+            return switch (rank) {
+                case COLONEL -> 3;
+                case LIEUTENANT_COLONEL -> 2;
+                case MAJOR -> 1;
+                default -> 0;
+            };
+        }
+
+        private int getJuniorOfficerCount(Rank rank) {
+            return switch (rank) {
+                case CAPTAIN -> 3;
+                case FIRST_LIEUTENANT -> 2;
+                case SECOND_LIEUTENANT -> 1;
                 default -> 0;
             };
         }
@@ -709,6 +749,56 @@ public class SetupScreen extends JPanel {
 
             g2d.setColor(new Color(255, 200, 50));
             g2d.fillPolygon(xPoints, yPoints, 10);
+        }
+ 
+        private void drawMiniAsterisks(Graphics2D g2d, int cx, int cy, int count, int size) {
+            int spacing = size + 2;
+            int totalWidth = count * spacing - 2;
+            int startX = cx - totalWidth / 2 + size / 2;
+            for (int i = 0; i < count; i++) {
+                drawMiniAsterisk(g2d, startX + i * spacing, cy, size / 2);
+            }
+        }
+ 
+        private void drawMiniAsterisk(Graphics2D g2d, int cx, int cy, int r) {
+            int[] xPoints = new int[12];
+            int[] yPoints = new int[12];
+            for (int i = 0; i < 12; i++) {
+                double angle = Math.PI / 2 + i * Math.PI / 6;
+                double radius = (i % 2 == 0) ? r : r * 0.4;
+                xPoints[i] = cx + (int) (radius * Math.cos(angle));
+                yPoints[i] = cy - (int) (radius * Math.sin(angle));
+            }
+            g2d.setColor(new Color(255, 200, 50));
+            g2d.fillPolygon(xPoints, yPoints, 12);
+        }
+
+        private void drawMiniTriangles(Graphics2D g2d, int cx, int cy, int count, int size) {
+            int spacing = size + 2;
+            int totalWidth = count * spacing - 2;
+            int startX = cx - totalWidth / 2 + size / 2;
+            for (int i = 0; i < count; i++) {
+                drawMiniTriangle(g2d, startX + i * spacing, cy, size / 2);
+            }
+        }
+
+        private void drawMiniTriangle(Graphics2D g2d, int cx, int cy, int r) {
+            int[] xPoints = {cx, cx - r, cx + r};
+            int[] yPoints = {cy - r, cy + r, cy + r};
+            g2d.setColor(new Color(255, 200, 50));
+            g2d.fillPolygon(xPoints, yPoints, 3);
+        }
+
+        private void drawMiniChevrons(Graphics2D g2d, int cx, int cy, int count, int size) {
+            g2d.setColor(new Color(255, 200, 50));
+            g2d.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int chevronH = size / 2;
+            for (int i = 0; i < count; i++) {
+                int y = cy - i * (chevronH + 1);
+                int[] xp = {cx - size, cx, cx + size};
+                int[] yp = {y - chevronH, y, y - chevronH};
+                g2d.drawPolyline(xp, yp, 3);
+            }
         }
     }
 }

@@ -164,10 +164,7 @@ public class GameScreen extends JPanel implements GameStateListener {
         if (pauseOverlay != null) {
             JRootPane rootPane = getRootPane();
             if (rootPane != null) {
-                JPanel empty = new JPanel();
-                empty.setOpaque(false);
-                empty.setVisible(false);
-                rootPane.setGlassPane(empty);
+                rootPane.getGlassPane().setVisible(false);
             }
             pauseOverlay = null;
         }
@@ -194,10 +191,7 @@ public class GameScreen extends JPanel implements GameStateListener {
         if (playbookOverlay != null) {
             JRootPane rootPane = getRootPane();
             if (rootPane != null) {
-                JPanel empty = new JPanel();
-                empty.setOpaque(false);
-                empty.setVisible(false);
-                rootPane.setGlassPane(empty);
+                rootPane.getGlassPane().setVisible(false);
             }
             playbookOverlay = null;
         }
@@ -250,10 +244,7 @@ public class GameScreen extends JPanel implements GameStateListener {
             // Animation complete - restore glass pane and resume game flow
             JRootPane rootPane = getRootPane();
             if (rootPane != null) {
-                JPanel emptyGlassPane = new JPanel();
-                emptyGlassPane.setOpaque(false);
-                emptyGlassPane.setVisible(false);
-                rootPane.setGlassPane(emptyGlassPane);
+                rootPane.getGlassPane().setVisible(false);
             }
             challengeOverlay = null;
             controller.resumeAfterChallenge();
