@@ -1,8 +1,10 @@
 com/gotg/ai/CommanderStrategy.class
+com/gotg/ui/screens/GameScreen$2.class
 com/gotg/ai/GeneralStrategy$1.class
 com/gotg/ui/animation/AnimationEngine$Animation.class
 com/gotg/ui/components/PlaybookOverlay$1.class
 com/gotg/ui/screens/SetupScreen$PieceCard$1.class
+com/gotg/ui/components/BoardPanel$2.class
 com/gotg/game/ChallengeResult.class
 com/gotg/data/GameSettings.class
 com/gotg/data/Constants.class
@@ -27,6 +29,7 @@ com/gotg/audio/SoundEffect.class
 com/gotg/game/BoardState$1.class
 com/gotg/main/App$1.class
 com/gotg/ui/components/PieceRenderer.class
+com/gotg/ui/components/SidePanel$3.class
 com/gotg/ui/screens/SetupScreen.class
 com/gotg/events/GameStateListener.class
 com/gotg/ui/screens/TutorialScreen.class

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report-3.0.xsd" version="3.0" name="com.gotg.game.BoardStateTest" time="0.111" tests="32" errors="0" skipped="0" failures="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report-3.0.xsd" version="3.0" name="com.gotg.game.BoardStateTest" time="0.135" tests="32" errors="0" skipped="0" failures="0">
   <properties>
     <property name="java.specification.version" value="24"/>
     <property name="sun.jnu.encoding" value="UTF-8"/>
@@ -12,7 +12,7 @@
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="user.country" value="US"/>
     <property name="sun.boot.library.path" value="/usr/lib/jvm/java-24-openjdk/lib"/>
-    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414212023106_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T21-20-22_934-jvmRun1 surefire-20260414212023106_1tmp surefire_0-20260414212023106_2tmp"/>
+    <property name="sun.java.command" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414214556601_3.jar /home/javvii/Midterm/OOPR212/GOG/target/surefire 2026-04-14T21-45-56_412-jvmRun1 surefire-20260414214556601_1tmp surefire_0-20260414214556601_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="surefire.test.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/test-classes:/home/javvii/Midterm/OOPR212/GOG/target/classes:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter/5.10.2/junit-jupiter-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-api/5.10.2/junit-jupiter-api-5.10.2.jar:/home/javvii/.m2/repository/org/opentest4j/opentest4j/1.3.0/opentest4j-1.3.0.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-commons/1.10.2/junit-platform-commons-1.10.2.jar:/home/javvii/.m2/repository/org/apiguardian/apiguardian-api/1.1.2/apiguardian-api-1.1.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-params/5.10.2/junit-jupiter-params-5.10.2.jar:/home/javvii/.m2/repository/org/junit/jupiter/junit-jupiter-engine/5.10.2/junit-jupiter-engine-5.10.2.jar:/home/javvii/.m2/repository/org/junit/platform/junit-platform-engine/1.10.2/junit-platform-engine-1.10.2.jar:/home/javvii/.m2/repository/com/formdev/flatlaf/3.2.5/flatlaf-3.2.5.jar:"/>
     <property name="sun.cpu.endian" value="little"/>
@@ -27,7 +27,7 @@
     <property name="line.separator" value="&#10;"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
-    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414212023106_3.jar"/>
+    <property name="surefire.real.class.path" value="/home/javvii/Midterm/OOPR212/GOG/target/surefire/surefirebooter-20260414214556601_3.jar"/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="24.0.2"/>
     <property name="user.name" value="javvii"/>
@@ -53,19 +53,19 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="68.0"/>
   </properties>
-  <testcase name="removePieceClearsPositionOnPiece" classname="com.gotg.game.BoardStateTest" time="0.03"/>
+  <testcase name="removePieceClearsPositionOnPiece" classname="com.gotg.game.BoardStateTest" time="0.042"/>
   <testcase name="executeChallengeBothEliminated" classname="com.gotg.game.BoardStateTest" time="0.003"/>
-  <testcase name="isFlagAtEnemyBackRowFalse" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="placePieceOutOfBoundsThrows" classname="com.gotg.game.BoardStateTest" time="0.005"/>
+  <testcase name="isFlagAtEnemyBackRowFalse" classname="com.gotg.game.BoardStateTest" time="0.002"/>
+  <testcase name="placePieceOutOfBoundsThrows" classname="com.gotg.game.BoardStateTest" time="0.006"/>
   <testcase name="placeAndGetPiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="canMoveOntoEnemyPiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="cannotMoveOpponentPiece" classname="com.gotg.game.BoardStateTest" time="0.0"/>
+  <testcase name="cannotMoveOpponentPiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="getPieceAtEmptySquare" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="executeChallengeAttackerWins" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="getLegalMovesForCornerPiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="validOrthogonalMove" classname="com.gotg.game.BoardStateTest" time="0.001"/>
+  <testcase name="validOrthogonalMove" classname="com.gotg.game.BoardStateTest" time="0.0"/>
   <testcase name="executeChallengeRevealsLoserWhenDefenderWins" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="cannotMoveTwoSquares" classname="com.gotg.game.BoardStateTest" time="0.0"/>
+  <testcase name="cannotMoveTwoSquares" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="placePieceSetsPositionOnPiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="getLegalMovesExcludesOwnPieces" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="capturedPiecesTracked" classname="com.gotg.game.BoardStateTest" time="0.001"/>
@@ -75,14 +75,14 @@
   <testcase name="removePiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="cannotMoveOutOfBounds" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="executeChallengeDefenderWins" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="executeChallengeRevealsBothWhenBothEliminated" classname="com.gotg.game.BoardStateTest" time="0.0"/>
-  <testcase name="getLegalMovesIncludesEnemySquares" classname="com.gotg.game.BoardStateTest" time="0.0"/>
+  <testcase name="executeChallengeRevealsBothWhenBothEliminated" classname="com.gotg.game.BoardStateTest" time="0.001"/>
+  <testcase name="getLegalMovesIncludesEnemySquares" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="cannotMoveOntoOwnPiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="executeChallengeTracksCapturedPieces" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="executeChallengeRevealsOnlyLoser" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="isFlagAtEnemyBackRowForPlayerTwo" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="getLegalMovesForEmptySquareIsEmpty" classname="com.gotg.game.BoardStateTest" time="0.0"/>
+  <testcase name="isFlagAtEnemyBackRowForPlayerTwo" classname="com.gotg.game.BoardStateTest" time="0.002"/>
+  <testcase name="getLegalMovesForEmptySquareIsEmpty" classname="com.gotg.game.BoardStateTest" time="0.002"/>
   <testcase name="getLegalMovesForCenterPiece" classname="com.gotg.game.BoardStateTest" time="0.001"/>
   <testcase name="removePieceFromEmptySquareReturnsNull" classname="com.gotg.game.BoardStateTest" time="0.001"/>
-  <testcase name="cannotMoveFromEmptySquare" classname="com.gotg.game.BoardStateTest" time="0.001"/>
+  <testcase name="cannotMoveFromEmptySquare" classname="com.gotg.game.BoardStateTest" time="0.0"/>
 </testsuite>

@@ -49,13 +49,12 @@ public class App {
 
             frame = new JFrame("Game of the Generals");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.setSize(900, 700);
-            frame.setLocationRelativeTo(null);
             frame.setResizable(false);
 
             cardLayout = new CardLayout();
             cardPanel = new JPanel(cardLayout);
             cardPanel.setBackground(Constants.UI_PANEL_BG);
+            cardPanel.setPreferredSize(new Dimension(900, 700));
 
             mainMenuScreen = new MainMenuScreen(controller,
                 () -> showScreen("setup"),
@@ -122,6 +121,8 @@ public class App {
             cardPanel.add(settingsScreen, "settings");
 
             frame.add(cardPanel);
+            frame.pack();
+            frame.setLocationRelativeTo(null);
             frame.setVisible(true);
 
             showScreen("menu");
